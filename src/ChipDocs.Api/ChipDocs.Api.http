@@ -1,0 +1,23 @@
+@ChipDocs.Api_HostAddress = http://localhost:5092
+
+GET {{ChipDocs.Api_HostAddress}}/health
+
+###
+
+POST {{ChipDocs.Api_HostAddress}}/api/chips
+Content-Type: application/json
+
+{
+  "manufacturer": "STMicroelectronics",
+  "family": "STM32F4",
+  "partNumber": "STM32F407VGT6",
+  "package": "LQFP100",
+  "lifecycle": "Active",
+  "specs": { "core": "Cortex-M4F", "maxClockMHz": 168, "flashKB": 1024, "ramKB": 192 }
+}
+
+###
+
+GET {{ChipDocs.Api_HostAddress}}/api/chips?search=f407
+
+###

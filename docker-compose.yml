@@ -1,0 +1,46 @@
+# Development:  docker compose up -d                       -> Postgres only; run the API with `dotnet run`
+# Team server:  docker compose --profile server up -d --build  -> Postgres + API on port 8080
+#
+# Set POSTGRES_PASSWORD in a .env file next to this one (see .env.example).
+# The fallback password is only for a developer's own machine.
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: chipdocs
+      POSTGRES_USER: chipdocs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chipdocs_dev}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chipdocs -d chipdocs"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    profiles: ["server"]
+    build:
+      context: .
+      dockerfile: src/ChipDocs.Api/Dockerfile
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__ChipDocs: "Host=db;Database=chipdocs;Username=chipdocs;Password=${POSTGRES_PASSWORD:-chipdocs_dev}"
+      Database__ApplyMigrationsOnStartup: "true"
+      Storage__RootPath: /data/files
+    ports:
+      - "8080:8080"
+    volumes:
+      - files:/data/files
+    depends_on:
+      db:
+        condition: service_healthy
+
+# Back these two up together: the database stores paths to files in the "files" volume.
+volumes:
+  pgdata:
+  files:

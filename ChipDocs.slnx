@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ChipDocs.Api/ChipDocs.Api.csproj" />
+    <Project Path="src/ChipDocs.Contracts/ChipDocs.Contracts.csproj" />
+    <Project Path="src/ChipDocs.Core/ChipDocs.Core.csproj" />
+    <Project Path="src/ChipDocs.Data/ChipDocs.Data.csproj" />
+    <Project Path="src/ChipDocs.Desktop/ChipDocs.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ChipDocs.Tests/ChipDocs.Tests.csproj" />
+  </Folder>
+</Solution>

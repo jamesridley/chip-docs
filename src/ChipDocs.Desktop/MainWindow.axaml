@@ -1,0 +1,40 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:ChipDocs.Desktop.ViewModels"
+        xmlns:chips="using:ChipDocs.Contracts.Chips"
+        mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
+        x:Class="ChipDocs.Desktop.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="ChipDocs" Width="900" Height="600">
+    <DockPanel Margin="16">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <TextBox Grid.Column="0" Text="{Binding SearchText}" PlaceholderText="Search part numbers, e.g. f407">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding LoadCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
+            <Button Grid.Column="1" Margin="8,0,0,0" Content="Search" Command="{Binding LoadCommand}" />
+        </Grid>
+
+        <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Opacity="0.7" Text="{Binding Status}" />
+
+        <ListBox ItemsSource="{Binding Chips}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="chips:ChipListItem">
+                    <StackPanel Spacing="2">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding PartNumber}" />
+                        <TextBlock Opacity="0.7">
+                            <Run Text="{Binding Manufacturer}" />
+                            <Run Text=" · " />
+                            <Run Text="{Binding Family}" />
+                            <Run Text=" · " />
+                            <Run Text="{Binding Lifecycle}" />
+                        </TextBlock>
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</Window>
