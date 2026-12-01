@@ -3,33 +3,6 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace ChipDocs.Desktop.ViewModels;
 
-public enum SidebarKind
-{
-    All,
-    Recent,
-    Manufacturer,
-}
-
-/// <summary>An entry in the left-hand library pane.</summary>
-public sealed record SidebarItem(SidebarKind Kind, string Label, int? Count = null, Guid? ManufacturerId = null)
-{
-    public string CountText => Count?.ToString() ?? "";
-}
-
-/// <summary>A row in the chip table.</summary>
-public sealed class ChipRow(ChipListItem item)
-{
-    public Guid Id => item.Id;
-    public string PartNumber => item.PartNumber;
-    public string Manufacturer => item.Manufacturer;
-    public string Family => item.Family;
-    public string Package => item.Package ?? "";
-    public string Lifecycle => Labels.Humanize(item.Lifecycle);
-    public int DocumentCount => item.DocumentCount;
-    public DateTimeOffset AddedAt => item.AddedAt;
-    public string Added => item.AddedAt.ToLocalTime().ToString("d MMM yyyy");
-}
-
 /// <summary>The right-hand details pane for one chip.</summary>
 public sealed class ChipDetailsViewModel(ChipDetails chip, Func<ChipDocumentItem, Task> openDocument)
 {

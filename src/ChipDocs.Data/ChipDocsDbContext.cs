@@ -21,6 +21,9 @@ public class ChipDocsDbContext(DbContextOptions<ChipDocsDbContext> options) : Db
     public DbSet<Summary> Summaries => Set<Summary>();
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<Erratum> Errata => Set<Erratum>();
+    public DbSet<NoteTemplate> NoteTemplates => Set<NoteTemplate>();
+    public DbSet<NoteTemplateSection> NoteTemplateSections => Set<NoteTemplateSection>();
+    public DbSet<ChipNoteSection> ChipNoteSections => Set<ChipNoteSection>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -43,5 +46,6 @@ public class ChipDocsDbContext(DbContextOptions<ChipDocsDbContext> options) : Db
         configurationBuilder.Properties<ChipLifecycle>().HaveConversion<string>().HaveMaxLength(40);
         configurationBuilder.Properties<DocumentType>().HaveConversion<string>().HaveMaxLength(40);
         configurationBuilder.Properties<SummarySource>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<NoteSource>().HaveConversion<string>().HaveMaxLength(20);
     }
 }

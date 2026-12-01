@@ -1,6 +1,7 @@
 using ChipDocs.Api;
 using ChipDocs.Api.Documents;
 using ChipDocs.Api.Endpoints;
+using ChipDocs.Api.Notes;
 using ChipDocs.Api.Storage;
 using ChipDocs.Core;
 using ChipDocs.Data;
@@ -35,13 +36,19 @@ builder.Services.AddSingleton<IFileStore>(sp =>
 
 builder.Services.AddSingleton<PdfTextExtractor>();
 builder.Services.AddScoped<DatasheetImporter>();
+builder.Services.AddScoped<LinkResolver>();
 
 var app = builder.Build();
 
-if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+await using (var scope = app.Services.CreateAsyncScope())
 {
-    await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<ChipDocsDbContext>().Database.MigrateAsync();
+    var db = scope.ServiceProvider.GetRequiredService<ChipDocsDbContext>();
+    if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+    {
+        await db.Database.MigrateAsync();
+    }
+
+    await NoteTemplateSeeder.EnsureDefaultTemplateAsync(db);
 }
 
 app.UseExceptionHandler();
@@ -56,5 +63,6 @@ app.MapHealthChecks("/health");
 app.MapChipEndpoints();
 app.MapImportEndpoints();
 app.MapLibraryEndpoints();
+app.MapNoteEndpoints();
 
 await app.RunAsync();

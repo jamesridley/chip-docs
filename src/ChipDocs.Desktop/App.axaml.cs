@@ -31,7 +31,7 @@ public partial class App : Application
 
             var window = new MainWindow { DataContext = viewModel };
             desktop.MainWindow = window;
-            viewModel.LoadCommand.Execute(null);
+            viewModel.RefreshCommand.Execute(null);
 
             // "ChipDocs.Desktop.exe datasheet.pdf" (or Open with) goes straight to the Add chip dialog.
             if (desktop.Args?.FirstOrDefault(a => a.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) && File.Exists(a))

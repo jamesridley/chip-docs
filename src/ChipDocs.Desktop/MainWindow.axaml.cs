@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using ChipDocs.Desktop.ViewModels;
 
 namespace ChipDocs.Desktop;
@@ -20,6 +21,10 @@ public partial class MainWindow : Window
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         AddHandler(DragDrop.DropEvent, OnDrop);
+
+        // Single click opens a chip's note in a preview tab; double click keeps the tab, like VS Code.
+        ChipTreeView.Tapped += (_, e) => OpenChipFrom(e.Source, preview: true);
+        ChipTreeView.DoubleTapped += (_, e) => OpenChipFrom(e.Source, preview: false);
     }
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
@@ -30,8 +35,19 @@ public partial class MainWindow : Window
         if (ViewModel is { } vm)
         {
             vm.PickPdf = PickPdfAsync;
-            vm.ShowAddChip = ShowAddChipAsync;
+            vm.ShowAddChip = dialog => new AddChipWindow { DataContext = dialog }.ShowDialog<bool>(this);
             vm.OpenFile = OpenFileAsync;
+            vm.OpenUri = async url => await Launcher.LaunchUriAsync(new Uri(url));
+            vm.Confirm = (title, message, confirm) => ConfirmWindow.ShowAsync(this, title, message, confirm);
+        }
+    }
+
+    private void OpenChipFrom(object? source, bool preview)
+    {
+        if (ViewModel is { } vm &&
+            (source as Control)?.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext is ChipNode chip)
+        {
+            _ = vm.OpenChipAsync(chip.Id, chip.PartNumber, preview);
         }
     }
 
@@ -45,9 +61,6 @@ public partial class MainWindow : Window
         });
         return files.Count == 0 ? null : ToPickedFile(files[0]);
     }
-
-    private Task<bool> ShowAddChipAsync(AddChipViewModel dialog) =>
-        new AddChipWindow { DataContext = dialog }.ShowDialog<bool>(this);
 
     private async Task OpenFileAsync(string path)
     {

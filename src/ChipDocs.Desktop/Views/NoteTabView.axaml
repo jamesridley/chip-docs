@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ChipDocs.Desktop.ViewModels"
+             xmlns:md="using:ChipDocs.Desktop.Rendering"
+             x:Class="ChipDocs.Desktop.Views.NoteTabView"
+             x:DataType="vm:NoteTabViewModel">
+    <ScrollViewer>
+        <StackPanel Margin="36,24,36,48" MaxWidth="900" HorizontalAlignment="Left" Spacing="4">
+            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,18">
+                <SelectableTextBlock Classes="h1" FontSize="26" VerticalAlignment="Center" Text="{Binding PartNumber}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Classes="field" Text="Template" />
+                    <ComboBox MinWidth="180" ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TemplateItem">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}"
+                       IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Classes="muted" Text="Loading…" IsVisible="{Binding IsLoading}" />
+
+            <ItemsControl ItemsSource="{Binding Sections}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:NoteSectionViewModel">
+                        <StackPanel Margin="0,0,0,26" Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Classes="note-heading" Text="{Binding Heading}" />
+                                    <Border Classes="badge" IsVisible="{Binding !InTemplate}" VerticalAlignment="Center"
+                                            ToolTip.Tip="The current template doesn't have this section. Its text is kept.">
+                                        <TextBlock Text="not in template" />
+                                    </Border>
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="subtle" Content="Edit"
+                                        Command="{Binding EditCommand}" IsVisible="{Binding IsViewing}" />
+                            </Grid>
+
+                            <!-- Reading -->
+                            <StackPanel Spacing="6" IsVisible="{Binding IsViewing}">
+                                <md:MarkdownView Markdown="{Binding Body}"
+                                                 ResolvedLinks="{Binding Owner.Links}"
+                                                 LinkCommand="{Binding Owner.OpenLinkCommand}"
+                                                 IsVisible="{Binding !IsEmpty}" />
+                                <Button Classes="placeholder" Command="{Binding EditCommand}" IsVisible="{Binding IsEmpty}">
+                                    <TextBlock TextWrapping="Wrap" Text="{Binding Placeholder}" />
+                                </Button>
+                                <TextBlock Classes="meta" Text="{Binding MetaText}"
+                                           IsVisible="{Binding MetaText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </StackPanel>
+
+                            <!-- Editing -->
+                            <StackPanel Spacing="8" IsVisible="{Binding IsEditing}">
+                                <StackPanel Orientation="Horizontal" Spacing="2">
+                                    <Button Classes="mode" Classes.selected="{Binding !ShowPreview}" Content="Write"
+                                            Command="{Binding ShowWriteCommand}" />
+                                    <Button Classes="mode" Classes.selected="{Binding ShowPreview}" Content="Preview"
+                                            Command="{Binding ShowRenderedCommand}" />
+                                </StackPanel>
+                                <TextBox Classes="editor" Text="{Binding Draft}" IsVisible="{Binding !ShowPreview}"
+                                         PropertyChanged="OnEditorPropertyChanged">
+                                    <TextBox.KeyBindings>
+                                        <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+                                        <KeyBinding Gesture="Ctrl+Enter" Command="{Binding SaveCommand}" />
+                                    </TextBox.KeyBindings>
+                                </TextBox>
+                                <Border Classes="preview-box" IsVisible="{Binding ShowPreview}">
+                                    <md:MarkdownView Markdown="{Binding Draft}"
+                                                     ResolvedLinks="{Binding Owner.Links}"
+                                                     LinkCommand="{Binding Owner.OpenLinkCommand}" />
+                                </Border>
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Markdown. Link a chip with [[PART]] and a document page with [[DOC#p12]]. Ctrl+Enter saves, Esc cancels." />
+
+                                <Border Classes="conflict" IsVisible="{Binding HasConflict}">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock TextWrapping="Wrap" Text="{Binding Error}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button Content="Keep mine" Command="{Binding KeepMineCommand}" />
+                                            <Button Content="Use theirs" Command="{Binding UseTheirsCommand}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}"
+                                           IsVisible="{Binding !HasConflict}" />
+
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" />
+                                    <Button Content="Cancel" Command="{Binding CancelCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Spacing="6" Margin="0,8,0,0" IsVisible="{Binding HasBacklinks}">
+                <TextBlock Classes="section" Text="LINKED FROM" />
+                <ItemsControl ItemsSource="{Binding Backlinks}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:BacklinkItem">
+                            <Button Classes="link" Content="{Binding Text}" Command="{Binding OpenCommand}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

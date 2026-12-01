@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ChipDocs.Desktop.ViewModels"
+             x:Class="ChipDocs.Desktop.Views.PageTabView"
+             x:DataType="vm:PageTabViewModel">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Padding="28,18,20,14" BorderBrush="{DynamicResource DividerBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="h2" TextWrapping="Wrap" Text="{Binding Heading}" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Subtitle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Content="‹ Previous" Command="{Binding PreviousCommand}" />
+                    <Button Content="Next ›" Command="{Binding NextCommand}" />
+                    <Button Classes="primary" Content="Open PDF" Command="{Binding OpenPdfCommand}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+        <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="28,10,28,0" TextWrapping="Wrap"
+                   Text="Text extracted from the PDF. Tables and diagrams can come out jumbled; open the PDF for the real layout." />
+        <TextBlock DockPanel.Dock="Top" Classes="error" Margin="28,8,28,0" TextWrapping="Wrap" Text="{Binding Error}"
+                   IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ScrollViewer>
+            <SelectableTextBlock Margin="28,14,28,32" MaxWidth="900" HorizontalAlignment="Left"
+                                 TextWrapping="Wrap" LineHeight="22" Text="{Binding Text}" />
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -1,5 +1,8 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using ChipDocs.Contracts.Chips;
+using ChipDocs.Contracts.Imports;
+using ChipDocs.Contracts.Notes;
 using ChipDocs.Desktop.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -10,45 +13,40 @@ namespace ChipDocs.Desktop.ViewModels;
 public sealed record PickedFile(string Name, Func<Task<Stream>> OpenReadAsync);
 
 /// <summary>
-/// The library window: sidebar filters on the left, chip table in the middle, details on the right.
+/// The main window, laid out like VS Code: chips and note templates on the left, tabs of open
+/// notes in the middle, and the active chip's details on the right.
 /// </summary>
-public partial class MainWindowViewModel : ObservableObject
+public partial class MainWindowViewModel : ObservableObject, IWorkspace
 {
-    private readonly ChipDocsApiClient _api;
+    private readonly Dictionary<string, bool> _expanded = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<ChipListItem> _allChips = [];
     private CancellationTokenSource? _detailsCts;
-    private int _chipsVersion;
-    private bool _suppressFilterReload;
+    private Guid? _detailsChipId;
 
     public MainWindowViewModel(ChipDocsApiClient api)
     {
-        _api = api;
-        LibraryItems =
-        [
-            new SidebarItem(SidebarKind.All, "All chips"),
-            new SidebarItem(SidebarKind.Recent, "Recently added"),
-        ];
-        SelectedLibraryItem = LibraryItems[0];
-        ListHeading = "All chips";
+        Api = api;
         Status = "Not loaded yet";
     }
+
+    public ChipDocsApiClient Api { get; }
 
     // Things only the window can do; it sets these when it's shown.
     public Func<Task<PickedFile?>>? PickPdf { get; set; }
     public Func<AddChipViewModel, Task<bool>>? ShowAddChip { get; set; }
     public Func<string, Task>? OpenFile { get; set; }
+    public Func<string, Task>? OpenUri { get; set; }
+    public Func<string, string, string, Task<bool>>? Confirm { get; set; }
 
-    public ObservableCollection<SidebarItem> LibraryItems { get; }
-    public ObservableCollection<SidebarItem> ManufacturerItems { get; } = [];
-    public ObservableCollection<ChipRow> Chips { get; } = [];
-
-    [ObservableProperty]
-    public partial SidebarItem? SelectedLibraryItem { get; set; }
-
-    [ObservableProperty]
-    public partial SidebarItem? SelectedManufacturer { get; set; }
+    public ObservableCollection<ManufacturerNode> ChipTree { get; } = [];
+    public ObservableCollection<TemplateItem> Templates { get; } = [];
+    public ObservableCollection<TabViewModel> Tabs { get; } = [];
 
     [ObservableProperty]
-    public partial ChipRow? SelectedChip { get; set; }
+    public partial TabViewModel? ActiveTab { get; set; }
+
+    [ObservableProperty]
+    public partial ChipNode? SelectedChipNode { get; set; }
 
     [ObservableProperty]
     public partial ChipDetailsViewModel? Details { get; set; }
@@ -57,10 +55,11 @@ public partial class MainWindowViewModel : ObservableObject
     public partial string? SearchText { get; set; }
 
     [ObservableProperty]
-    public partial string ListHeading { get; set; }
+    public partial string Status { get; set; }
 
     [ObservableProperty]
-    public partial string Status { get; set; }
+    [NotifyPropertyChangedFor(nameof(IsLibraryEmpty), nameof(ChipCountText))]
+    public partial int ChipCount { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLibraryEmpty))]
@@ -69,47 +68,253 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsDropTargetActive { get; set; }
 
-    public bool IsLibraryEmpty => IsLoaded && Chips.Count == 0;
+    public bool HasTabs => Tabs.Count > 0;
+    public bool IsLibraryEmpty => IsLoaded && _allChips.Count == 0;
+    public string ChipCountText => ChipCount.ToString();
 
-    public string EmptyTitle => string.IsNullOrWhiteSpace(SearchText) && SelectedManufacturer is null
-        ? "No chips yet"
-        : "No matching chips";
+    // ---- Loading ----
 
-    public string EmptyHint => string.IsNullOrWhiteSpace(SearchText) && SelectedManufacturer is null
-        ? "Drop a datasheet PDF anywhere in this window, or use Add chip."
-        : "Try a different search or pick All chips.";
-
-    partial void OnSelectedLibraryItemChanged(SidebarItem? value)
-    {
-        if (value is null || _suppressFilterReload)
-            return;
-
-        WithoutFilterReload(() => SelectedManufacturer = null);
-        _ = RunAsync(() => ReloadChipsAsync(selectId: null, CancellationToken.None));
-    }
-
-    partial void OnSelectedManufacturerChanged(SidebarItem? value)
-    {
-        if (value is null || _suppressFilterReload)
-            return;
-
-        WithoutFilterReload(() => SelectedLibraryItem = null);
-        _ = RunAsync(() => ReloadChipsAsync(selectId: null, CancellationToken.None));
-    }
-
-    partial void OnSelectedChipChanged(ChipRow? value) => _ = LoadDetailsAsync(value);
-
-    /// <summary>Refreshes manufacturers and chips (Refresh button, Enter in the search box, startup).</summary>
+    /// <summary>Reloads the chip tree and templates (Refresh, startup).</summary>
     [RelayCommand]
-    private Task LoadAsync(CancellationToken ct) => RunAsync(async () =>
+    private Task RefreshAsync() => RunAsync(async () =>
     {
-        await ReloadManufacturersAsync(ct);
-        await ReloadChipsAsync(SelectedChip?.Id, ct);
+        await ReloadTemplatesAsync();
+        await ReloadChipsAsync();
+        Status = _allChips.Count == 1 ? "1 chip" : $"{_allChips.Count} chips";
     });
+
+    private async Task ReloadChipsAsync()
+    {
+        _allChips = await Api.ListChipsAsync(search: null, manufacturerId: null, newestFirst: false);
+        IsLoaded = true;
+        RebuildTree();
+    }
+
+    partial void OnSearchTextChanged(string? value) => RebuildTree();
+
+    /// <summary>Groups chips by manufacturer, filtered by the search box, keeping folders open or closed as they were.</summary>
+    private void RebuildTree()
+    {
+        foreach (var node in ChipTree)
+            _expanded[node.Name] = node.IsExpanded;
+
+        var filter = SearchText?.Trim();
+        var chips = string.IsNullOrEmpty(filter)
+            ? _allChips
+            : _allChips.Where(c => c.PartNumber.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                                   c.Manufacturer.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                                   c.Family.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        ChipTree.Clear();
+        foreach (var group in chips.GroupBy(c => c.Manufacturer).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            var node = new ManufacturerNode(group.Key)
+            {
+                IsExpanded = !string.IsNullOrEmpty(filter) || _expanded.GetValueOrDefault(group.Key, true),
+            };
+            foreach (var chip in group.OrderBy(c => c.PartNumber, StringComparer.OrdinalIgnoreCase))
+                node.Chips.Add(new ChipNode(chip));
+            ChipTree.Add(node);
+        }
+
+        ChipCount = chips.Count;
+        RevealActiveChip();
+    }
+
+    public async Task ReloadTemplatesAsync()
+    {
+        var templates = await Api.ListNoteTemplatesAsync();
+        Templates.Clear();
+        foreach (var t in templates)
+            Templates.Add(new TemplateItem(t, OpenTemplateAsync));
+
+        foreach (var tab in Tabs.OfType<NoteTabViewModel>())
+            tab.TemplatesReloaded();
+    }
+
+    // ---- Tabs ----
+
+    public Task OpenChipAsync(Guid chipId, string partNumber, bool preview) =>
+        OpenTabAsync(new NoteTabViewModel(this, chipId, partNumber), preview);
+
+    private Task OpenTemplateAsync(TemplateItem template) =>
+        OpenTabAsync(new TemplateTabViewModel(this, template.Id, template.Name), preview: false);
+
+    [RelayCommand]
+    private Task NewTemplateAsync() =>
+        OpenTabAsync(new TemplateTabViewModel(this, templateId: null, "New template"), preview: false);
+
+    public async Task OpenPageAsync(Guid revisionId, int page)
+    {
+        if (Tabs.OfType<PageTabViewModel>().FirstOrDefault(t => t.RevisionId == revisionId) is { } existing)
+        {
+            Activate(existing);
+            await existing.GoToAsync(page);
+            return;
+        }
+
+        await OpenTabAsync(new PageTabViewModel(this, revisionId, page), preview: false);
+    }
+
+    /// <summary>
+    /// Focuses the tab if it's already open. Otherwise opens it; a preview tab replaces the
+    /// current preview tab (if it has no unsaved edits), like single-clicking files in VS Code.
+    /// </summary>
+    private async Task OpenTabAsync(TabViewModel tab, bool preview)
+    {
+        if (Tabs.FirstOrDefault(t => t.Key == tab.Key) is { } existing)
+        {
+            if (!preview)
+                existing.IsPreview = false;
+            Activate(existing);
+            return;
+        }
+
+        tab.IsPreview = preview;
+        var index = Tabs.Count;
+        if (preview && Tabs.FirstOrDefault(t => t.IsPreview && !t.IsDirty) is { } oldPreview)
+        {
+            index = Tabs.IndexOf(oldPreview);
+            Detach(oldPreview);
+            Tabs.RemoveAt(index);
+        }
+
+        tab.PropertyChanged += OnTabChanged;
+        Tabs.Insert(index, tab);
+        OnPropertyChanged(nameof(HasTabs));
+        Activate(tab);
+        await tab.LoadAsync();
+    }
+
+    public void Activate(TabViewModel tab)
+    {
+        foreach (var t in Tabs)
+            t.IsActive = ReferenceEquals(t, tab);
+        ActiveTab = tab;
+    }
+
+    public async Task CloseTabAsync(TabViewModel tab, bool force = false)
+    {
+        if (!force && tab.IsDirty && !await ConfirmAsync(
+                "Close without saving?",
+                $"{tab.Title} has edits that haven't been saved.",
+                "Close and discard"))
+        {
+            return;
+        }
+
+        var index = Tabs.IndexOf(tab);
+        if (index < 0)
+            return;
+
+        Detach(tab);
+        Tabs.RemoveAt(index);
+        OnPropertyChanged(nameof(HasTabs));
+        if (ReferenceEquals(ActiveTab, tab))
+        {
+            if (Tabs.Count == 0)
+            {
+                ActiveTab = null;
+            }
+            else
+            {
+                Activate(Tabs[Math.Min(index, Tabs.Count - 1)]);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private Task CloseActiveTabAsync() => ActiveTab is { } tab ? CloseTabAsync(tab) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task SaveActiveAsync() => ActiveTab?.SaveAsync() ?? Task.CompletedTask;
+
+    private void Detach(TabViewModel tab) => tab.PropertyChanged -= OnTabChanged;
+
+    private void OnTabChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // Nothing to track yet; kept so tabs can report changes the window cares about.
+    }
+
+    partial void OnActiveTabChanged(TabViewModel? value)
+    {
+        if (value is NoteTabViewModel note)
+        {
+            RevealActiveChip();
+            _ = LoadDetailsAsync(note.ChipId);
+        }
+    }
+
+    /// <summary>Highlights the active note's chip in the tree, like VS Code's explorer follows the editor.</summary>
+    private void RevealActiveChip()
+    {
+        if (ActiveTab is not NoteTabViewModel note)
+            return;
+
+        foreach (var manufacturer in ChipTree)
+        {
+            if (manufacturer.Chips.FirstOrDefault(c => c.Id == note.ChipId) is { } node)
+            {
+                manufacturer.IsExpanded = true;
+                SelectedChipNode = node;
+                return;
+            }
+        }
+    }
+
+    // ---- Links ----
+
+    public async Task OpenLinkAsync(WikiLink link, LinkTarget? known, Guid? fromChipId)
+    {
+        try
+        {
+            var target = known ?? await Api.ResolveLinkAsync(link.Target, fromChipId);
+            switch (target.Kind)
+            {
+                case LinkKinds.Chip when target.ChipId is { } chipId:
+                    await OpenChipAsync(chipId, target.PartNumber ?? link.Name, preview: false);
+                    break;
+                case LinkKinds.Page when target.RevisionId is { } revisionId:
+                    await OpenPageAsync(revisionId, target.Page ?? 1);
+                    break;
+                default:
+                    Status = $"Nothing in the library matches [[{link.Target}]]. Link a chip by part number, or a page as [[DOC#p12]].";
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            Status = Describe(ex);
+        }
+    }
+
+    public Task OpenPdfAsync(Guid revisionId, string fileName) => RunAsync(async () =>
+    {
+        Status = $"Opening {fileName}…";
+        var path = await Api.DownloadRevisionAsync(revisionId, fileName);
+        if (OpenFile is not null)
+            await OpenFile(path);
+        Status = $"Opened {fileName}.";
+    });
+
+    public Task OpenUrlAsync(string url) => RunAsync(async () =>
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "mailto" && OpenUri is not null)
+            await OpenUri(url);
+        else
+            Status = $"Not opening {url}: only web and email links open from notes.";
+    });
+
+    public async Task<bool> ConfirmAsync(string title, string message, string confirmText) =>
+        Confirm is null || await Confirm(title, message, confirmText);
+
+    public void SetStatus(string message) => Status = message;
+
+    // ---- Adding chips ----
 
     [RelayCommand]
     private Task AddManuallyAsync() =>
-        ShowAddChipAndRefreshAsync(new AddChipViewModel(_api, preview: null, ManufacturerNames()));
+        ShowAddChipAndOpenAsync(new AddChipViewModel(Api, preview: null, ManufacturerNames()));
 
     [RelayCommand]
     private async Task ImportPdfAsync()
@@ -124,17 +329,17 @@ public partial class MainWindowViewModel : ObservableObject
     public Task ImportFileAsync(PickedFile file) => RunAsync(async () =>
     {
         Status = $"Reading {file.Name}…";
-        Contracts.Imports.PdfImportPreview preview;
+        PdfImportPreview preview;
         await using (var stream = await file.OpenReadAsync())
         {
-            preview = await _api.ImportPdfAsync(stream, file.Name);
+            preview = await Api.ImportPdfAsync(stream, file.Name);
         }
 
         Status = $"Read {preview.PageCount} pages from {file.Name}. Check the details to add the chip.";
-        await ShowAddChipAndRefreshAsync(new AddChipViewModel(_api, preview, ManufacturerNames()));
+        await ShowAddChipAndOpenAsync(new AddChipViewModel(Api, preview, ManufacturerNames()));
     });
 
-    private async Task ShowAddChipAndRefreshAsync(AddChipViewModel dialog)
+    private async Task ShowAddChipAndOpenAsync(AddChipViewModel dialog)
     {
         if (ShowAddChip is null || !await ShowAddChip(dialog) || dialog.Created is not { } created)
         {
@@ -142,89 +347,40 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        // Show the new chip: back to All chips with no search, then select it.
-        WithoutFilterReload(() =>
-        {
-            SearchText = null;
-            SelectedManufacturer = null;
-            SelectedLibraryItem = LibraryItems[0];
-        });
-
-        await RunAsync(async () =>
-        {
-            await ReloadManufacturersAsync(CancellationToken.None);
-            await ReloadChipsAsync(created.Id, CancellationToken.None);
-        });
+        SearchText = null;
+        await RunAsync(ReloadChipsAsync);
+        await ReloadTemplatesSafelyAsync();
+        await OpenChipAsync(created.Id, created.PartNumber, preview: false);
         Status = created.Documents.Count > 0
             ? $"Added {created.PartNumber} with {created.Documents[0].Title}."
             : $"Added {created.PartNumber}.";
     }
 
-    private async Task ReloadManufacturersAsync(CancellationToken ct)
+    private Task ReloadTemplatesSafelyAsync() => RunAsync(ReloadTemplatesAsync);
+
+    private List<string> ManufacturerNames() => ChipTree.Select(m => m.Name).ToList();
+
+    // ---- Right pane ----
+
+    private async Task LoadDetailsAsync(Guid chipId)
     {
-        var manufacturers = await _api.ListManufacturersAsync(ct);
-        var selectedId = SelectedManufacturer?.ManufacturerId;
-
-        WithoutFilterReload(() =>
-        {
-            ManufacturerItems.Clear();
-            foreach (var m in manufacturers)
-            {
-                ManufacturerItems.Add(new SidebarItem(SidebarKind.Manufacturer, m.Name, m.ChipCount, m.Id));
-            }
-
-            SelectedManufacturer = ManufacturerItems.FirstOrDefault(m => m.ManufacturerId == selectedId);
-        });
-    }
-
-    private async Task ReloadChipsAsync(Guid? selectId, CancellationToken ct)
-    {
-        var version = ++_chipsVersion;
-        var chips = await _api.ListChipsAsync(
-            SearchText,
-            SelectedManufacturer?.ManufacturerId,
-            newestFirst: SelectedLibraryItem?.Kind == SidebarKind.Recent,
-            ct);
-
-        if (version != _chipsVersion)
-            return; // A newer reload started while this one was in flight.
-
-        Chips.Clear();
-        foreach (var chip in chips)
-        {
-            Chips.Add(new ChipRow(chip));
-        }
-
-        ListHeading = SelectedManufacturer?.Label ?? SelectedLibraryItem?.Label ?? "All chips";
-        Status = chips.Count == 1 ? "1 chip" : $"{chips.Count} chips";
-        SelectedChip = selectId is null ? null : Chips.FirstOrDefault(c => c.Id == selectId);
-        IsLoaded = true;
-        OnPropertyChanged(nameof(IsLibraryEmpty));
-        OnPropertyChanged(nameof(EmptyTitle));
-        OnPropertyChanged(nameof(EmptyHint));
-    }
-
-    private async Task LoadDetailsAsync(ChipRow? row)
-    {
-        _detailsCts?.Cancel();
-        if (row is null)
-        {
-            Details = null;
+        if (_detailsChipId == chipId && Details is not null)
             return;
-        }
 
+        _detailsCts?.Cancel();
         var cts = _detailsCts = new CancellationTokenSource();
         try
         {
-            var chip = await _api.GetChipAsync(row.Id, cts.Token);
+            var chip = await Api.GetChipAsync(chipId, cts.Token);
             if (!cts.IsCancellationRequested)
             {
-                Details = new ChipDetailsViewModel(chip, OpenDocumentAsync);
+                Details = new ChipDetailsViewModel(chip, d => OpenPdfAsync(d.RevisionId, d.FileName));
+                _detailsChipId = chipId;
             }
         }
         catch (OperationCanceledException)
         {
-            // Another chip was selected.
+            // Another tab became active.
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException)
         {
@@ -232,17 +388,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private Task OpenDocumentAsync(ChipDocumentItem document) => RunAsync(async () =>
-    {
-        Status = $"Opening {document.FileName}…";
-        var path = await _api.DownloadRevisionAsync(document.RevisionId, document.FileName);
-        if (OpenFile is not null)
-        {
-            await OpenFile(path);
-        }
-
-        Status = $"Opened {document.FileName}.";
-    });
+    // ---- Helpers ----
 
     /// <summary>Runs an action and puts any API or connection problem in the status bar.</summary>
     private async Task RunAsync(Func<Task> action)
@@ -264,24 +410,8 @@ public partial class MainWindowViewModel : ObservableObject
     private string Describe(Exception ex) => ex switch
     {
         HttpRequestException http =>
-            $"Can't reach the ChipDocs API at {_api.BaseAddress} ({http.Message}). " +
+            $"Can't reach the ChipDocs API at {Api.BaseAddress} ({http.Message}). " +
             @"Running locally? Start it with .\dev -NoDesktop, then press Refresh.",
         _ => ex.Message,
     };
-
-    private List<string> ManufacturerNames() => ManufacturerItems.Select(m => m.Label).ToList();
-
-    private void WithoutFilterReload(Action change)
-    {
-        var previous = _suppressFilterReload;
-        _suppressFilterReload = true;
-        try
-        {
-            change();
-        }
-        finally
-        {
-            _suppressFilterReload = previous;
-        }
-    }
 }

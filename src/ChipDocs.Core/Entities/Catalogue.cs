@@ -38,6 +38,11 @@ public class Chip : AuditableEntity
     /// </summary>
     public JsonDocument? Specs { get; set; }
 
+    /// <summary>The template this chip's note follows; null means the default template.</summary>
+    public Guid? NoteTemplateId { get; set; }
+    public NoteTemplate? NoteTemplate { get; set; }
+    public List<ChipNoteSection> NoteSections { get; } = [];
+
     public List<Document> Documents { get; } = [];
     public List<Tag> Tags { get; } = [];
     public List<Erratum> Errata { get; } = [];

@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ChipDocs.Desktop.ViewModels"
+             xmlns:notes="using:ChipDocs.Contracts.Notes"
+             x:Class="ChipDocs.Desktop.Views.TemplateTabView"
+             x:DataType="vm:TemplateTabViewModel">
+    <Grid ColumnDefinitions="*,Auto,300">
+        <DockPanel Margin="28,20,20,20">
+            <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="h1" FontSize="22" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <CheckBox Content="Default template" IsChecked="{Binding IsDefault}" VerticalAlignment="Center"
+                                  ToolTip.Tip="Chips without their own template use the default." />
+                        <Button Content="Delete" Command="{Binding DeleteCommand}" IsVisible="{Binding CanDelete}" />
+                        <Button Classes="primary" Content="Save" Command="{Binding SaveTemplateCommand}" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="The # line names the template. Each ## line is a section, and the text under it is the guidance shown in empty sections. {#key} ties notes to a section, so you can rename the heading without losing text." />
+                <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}"
+                           IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding ParseErrors}"
+                           IsVisible="{Binding ParseErrors, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+            <TextBox Classes="editor" Text="{Binding Markdown}" VerticalAlignment="Stretch" />
+        </DockPanel>
+
+        <Border Grid.Column="1" Width="1" Background="{DynamicResource DividerBrush}" />
+
+        <ScrollViewer Grid.Column="2">
+            <StackPanel Margin="18,24,18,24" Spacing="12">
+                <TextBlock Classes="section" Text="{Binding SectionsHeading}" />
+                <ItemsControl ItemsSource="{Binding PreviewSections}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="notes:NoteTemplateSectionItem">
+                            <StackPanel Spacing="2" Margin="0,0,0,14">
+                                <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Heading}" />
+                                <TextBlock Classes="key" Text="{Binding Key}" />
+                                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding Guidance}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

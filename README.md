@@ -47,10 +47,45 @@ dotnet run --project src/ChipDocs.Desktop
 
 `src/ChipDocs.Api/ChipDocs.Api.http` has sample requests.
 
-## Adding chips
+## The desktop app
 
-The desktop app is laid out like a reference manager: library and manufacturers on the left, a sortable
-chip table in the middle, and the selected chip's details and documents on the right.
+It's laid out like VS Code:
+
+- **Left:** the chips, grouped by manufacturer with a filter box, and the note templates below them.
+  Single-click a chip to open its note in a preview tab (italic title, replaced by the next single-click).
+  Double-click, or start editing, to keep the tab.
+- **Middle:** tabs of open chip notes, note templates and document pages. Ctrl+S saves and Ctrl+W closes a tab.
+- **Right:** the active chip's details and documents, with Open PDF.
+
+## Chip notes
+
+Every chip's note has the sections of a **note template**, in the template's order, so notes look the
+same across chips. Each section is Markdown, saved on its own. Click **Edit** (or an empty section), write,
+switch to **Preview** to check it, and save with **Save**, Ctrl+Enter or Ctrl+S. Esc cancels.
+
+- **Links:** `[[STM32F407VGT6]]` opens that chip's note. `[[RM0090#p812]]` or `[[RM0090#p812|label]]` opens
+  page 812 of that document as a tab showing its text, with Open PDF. Documents are matched by doc number,
+  then by title (a prefix is enough). Links that match nothing are shown faded. **Linked from** at the end of
+  a note lists the other notes that link to the chip.
+- **Edits that clash:** if someone else saved the section while you were editing, you're shown their
+  version and choose **Keep mine** or **Use theirs**. Nothing is silently overwritten.
+- **Templates** are Markdown too. Edit one from **Note templates** on the left, or add one with **+**:
+
+  ```markdown
+  # Microcontroller
+  Optional description.
+
+  ## Power & supply {#power}
+  Guidance: what belongs here. It's shown in empty sections, and will be the AI's instruction.
+  ```
+
+  `# ` names the template, each `## ` is a section, and `{#key}` is the section's stable id. Keys are
+  generated when missing and always written out on save, so renaming a heading later keeps the text.
+  If a chip switches to a template without one of its sections, that text is kept and shown with a
+  "not in template" badge. One template is the default, and chips without their own template use it.
+  A starter **Default** template is created automatically.
+
+## Adding chips
 
 - **Drop a datasheet PDF** anywhere on the window, or use **Add chip → Import datasheet PDF…**.
   The API reads the PDF and fills in the Add chip dialog: part number (other candidates appear as
@@ -86,7 +121,8 @@ dotnet ef migrations add <Name> --project src/ChipDocs.Data --startup-project sr
 dotnet test
 ```
 
-The `LocalFileStoreTests` run without Docker. Everything else starts a `postgres:18` container.
+`LocalFileStoreTests`, `DatasheetMetadataDetectorTests` and `NoteFormatTests` run without Docker.
+Everything else starts a `postgres:18` container.
 
 ## Built into the schema
 
@@ -109,7 +145,11 @@ The `LocalFileStoreTests` run without Docker. Everything else starts a `postgres
 
 - Sign-in and roles. Still to decide: Microsoft Entra ID, or ASP.NET Core Identity accounts.
 - HTTPS on the API (terminate TLS at a reverse proxy or configure Kestrel).
+- AI-written note sections (step 2): per section, with page citations, marked unreviewed until approved.
+- Opening a PDF at a specific page. Page links show the page's extracted text; Open PDF opens the whole file.
+- An insert-link helper in the editor, and a nicer editor (line numbers, Markdown highlighting).
+- History of past versions of note sections.
+- Template-defined spec fields (supply voltage, flash, …) for comparing chips.
 - Editing or deleting chips, adding more documents to an existing chip, and switching a document's current revision.
-- Full-text search in the app. Page text is stored and indexed, but the search box only matches part numbers so far.
-- Notes, errata and summary endpoints.
-- History of past versions for summaries and notes.
+- Full-text search in the app. Page text is stored and indexed, but the filter box only matches chip names so far.
+- Errata endpoints.

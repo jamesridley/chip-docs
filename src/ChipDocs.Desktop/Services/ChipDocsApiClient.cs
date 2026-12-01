@@ -5,6 +5,7 @@ using System.Text.Json;
 using ChipDocs.Contracts;
 using ChipDocs.Contracts.Chips;
 using ChipDocs.Contracts.Imports;
+using ChipDocs.Contracts.Notes;
 
 namespace ChipDocs.Desktop.Services;
 
@@ -51,6 +52,64 @@ public sealed class ChipDocsApiClient(HttpClient http)
         using var response = await http.PostAsJsonAsync("api/chips", request, ct);
         return await ReadAsync<ChipDetails>(response, ct);
     }
+
+    // ---- Notes and templates ----
+
+    public async Task<IReadOnlyList<NoteTemplateListItem>> ListNoteTemplatesAsync(CancellationToken ct = default) =>
+        await GetAsync<List<NoteTemplateListItem>>("api/note-templates", ct);
+
+    public Task<NoteTemplateDetails> GetNoteTemplateAsync(Guid id, CancellationToken ct = default) =>
+        GetAsync<NoteTemplateDetails>($"api/note-templates/{id}", ct);
+
+    public async Task<NoteTemplateDetails> SaveNoteTemplateAsync(
+        Guid? id, SaveNoteTemplateRequest request, CancellationToken ct = default)
+    {
+        using var response = id is { } existing
+            ? await http.PutAsJsonAsync($"api/note-templates/{existing}", request, ct)
+            : await http.PostAsJsonAsync("api/note-templates", request, ct);
+        return await ReadAsync<NoteTemplateDetails>(response, ct);
+    }
+
+    public async Task DeleteNoteTemplateAsync(Guid id, CancellationToken ct = default)
+    {
+        using var response = await http.DeleteAsync($"api/note-templates/{id}", ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
+    public Task<ChipNote> GetChipNoteAsync(Guid chipId, CancellationToken ct = default) =>
+        GetAsync<ChipNote>($"api/chips/{chipId}/note", ct);
+
+    /// <summary>Saves one section. On a conflict, returns what the other person saved instead of throwing.</summary>
+    public async Task<(bool Saved, ChipNoteSectionItem Section)> SaveNoteSectionAsync(
+        Guid chipId, string key, SaveNoteSectionRequest request, CancellationToken ct = default)
+    {
+        using var response = await http.PutAsJsonAsync(
+            $"api/chips/{chipId}/note/sections/{Uri.EscapeDataString(key)}", request, ct);
+        if (response.StatusCode == HttpStatusCode.Conflict)
+        {
+            var theirs = await response.Content.ReadFromJsonAsync<ChipNoteSectionItem>(ct);
+            return (false, theirs!);
+        }
+
+        return (true, await ReadAsync<ChipNoteSectionItem>(response, ct));
+    }
+
+    public async Task<ChipNote> SetNoteTemplateAsync(Guid chipId, Guid? templateId, CancellationToken ct = default)
+    {
+        using var response = await http.PutAsJsonAsync(
+            $"api/chips/{chipId}/note/template", new SetNoteTemplateRequest(templateId), ct);
+        return await ReadAsync<ChipNote>(response, ct);
+    }
+
+    public async Task<IReadOnlyList<Backlink>> GetBacklinksAsync(Guid chipId, CancellationToken ct = default) =>
+        await GetAsync<List<Backlink>>($"api/chips/{chipId}/backlinks", ct);
+
+    public Task<LinkTarget> ResolveLinkAsync(string target, Guid? chipId, CancellationToken ct = default) =>
+        GetAsync<LinkTarget>(
+            $"api/links/resolve?target={Uri.EscapeDataString(target)}{(chipId is { } id ? $"&chipId={id}" : "")}", ct);
+
+    public Task<DocumentPageText> GetPageTextAsync(Guid revisionId, int page, CancellationToken ct = default) =>
+        GetAsync<DocumentPageText>($"api/document-revisions/{revisionId}/pages/{page}", ct);
 
     /// <summary>Downloads a revision's PDF to a temp folder (once per revision) and returns the local path.</summary>
     public async Task<string> DownloadRevisionAsync(Guid revisionId, string fileName, CancellationToken ct = default)

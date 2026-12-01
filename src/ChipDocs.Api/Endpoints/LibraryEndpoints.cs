@@ -1,4 +1,5 @@
 using ChipDocs.Contracts;
+using ChipDocs.Contracts.Notes;
 using ChipDocs.Core;
 using ChipDocs.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -12,7 +13,28 @@ public static class LibraryEndpoints
     {
         app.MapGet("/api/manufacturers", ListManufacturers).WithTags("Manufacturers");
         app.MapGet("/api/document-revisions/{id:guid}/file", GetRevisionFile).WithTags("Documents");
+        app.MapGet("/api/document-revisions/{id:guid}/pages/{page:int}", GetPageText).WithTags("Documents");
         return app;
+    }
+
+    /// <summary>The extracted text of one page, for the page view that [[DOC#p12]] links open.</summary>
+    private static async Task<Results<Ok<DocumentPageText>, NotFound>> GetPageText(
+        Guid id, int page, ChipDocsDbContext db, CancellationToken ct)
+    {
+        var revision = await db.DocumentRevisions
+            .Where(r => r.Id == id)
+            .Select(r => new { r.Document.Title, r.Document.DocNumber, r.Revision, r.OriginalFileName, r.PageCount })
+            .SingleOrDefaultAsync(ct);
+        var text = await db.DocumentPages
+            .Where(p => p.DocumentRevisionId == id && p.PageNumber == page)
+            .Select(p => p.Text)
+            .SingleOrDefaultAsync(ct);
+
+        return revision is null || text is null
+            ? TypedResults.NotFound()
+            : TypedResults.Ok(new DocumentPageText(
+                id, revision.Title, revision.DocNumber, revision.Revision, revision.OriginalFileName,
+                page, revision.PageCount, text));
     }
 
     private static async Task<Ok<List<ManufacturerListItem>>> ListManufacturers(ChipDocsDbContext db, CancellationToken ct)

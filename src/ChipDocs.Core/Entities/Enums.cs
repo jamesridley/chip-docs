@@ -24,3 +24,12 @@ public enum SummarySource
     Manual,
     Ai,
 }
+
+public enum NoteSource
+{
+    Manual,
+    Ai,
+
+    /// <summary>Written by AI, then changed by a person.</summary>
+    AiEdited,
+}

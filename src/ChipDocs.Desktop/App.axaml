@@ -18,6 +18,9 @@
                     <SolidColorBrush x:Key="NoticeBackground" Color="#FFF6E0" />
                     <SolidColorBrush x:Key="ErrorText" Color="#B42318" />
                     <SolidColorBrush x:Key="DropOverlayBrush" Color="#E8F6F7F9" />
+                    <SolidColorBrush x:Key="CodeBackground" Color="#EEF0F3" />
+                    <SolidColorBrush x:Key="LinkBrush" Color="#2F5FD0" />
+                    <SolidColorBrush x:Key="ActiveTabText" Color="#1F2328" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="SidebarBackground" Color="#1F2125" />
@@ -30,6 +33,9 @@
                     <SolidColorBrush x:Key="NoticeBackground" Color="#3B3220" />
                     <SolidColorBrush x:Key="ErrorText" Color="#F97066" />
                     <SolidColorBrush x:Key="DropOverlayBrush" Color="#E81F2125" />
+                    <SolidColorBrush x:Key="CodeBackground" Color="#33363C" />
+                    <SolidColorBrush x:Key="LinkBrush" Color="#7AA2F7" />
+                    <SolidColorBrush x:Key="ActiveTabText" Color="#F2F3F5" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -37,7 +43,6 @@
 
     <Application.Styles>
         <Fluent2Theme />
-        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
 
         <Style Selector="TextBlock.h1">
             <Setter Property="FontSize" Value="20" />
@@ -80,26 +85,182 @@
             <Setter Property="ResizeDirection" Value="Columns" />
         </Style>
 
-        <Style Selector="DataGridColumnHeader">
-            <Setter Property="Background" Value="{DynamicResource PaneBackground}" />
-            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
-            <Setter Property="SeparatorBrush" Value="Transparent" />
+        <Style Selector="TextBlock.hint">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Padding" Value="12,0,4,0" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
         </Style>
-        <Style Selector="DataGridCell">
-            <Setter Property="Padding" Value="4,0" />
+        <Style Selector="TextBlock.meta">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+        </Style>
+        <Style Selector="TextBlock.key">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+        </Style>
+        <Style Selector="TextBlock.note-heading">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
 
-        <Style Selector="ListBox.sidebar">
+        <!-- Explorer (left) -->
+        <Style Selector="TreeView.explorer">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Margin" Value="6,0" />
         </Style>
-        <Style Selector="ListBox.sidebar ListBoxItem">
-            <Setter Property="Padding" Value="10,7" />
-            <Setter Property="Margin" Value="0,1" />
+        <Style Selector="TreeView.explorer TreeViewItem">
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="CornerRadius" Value="5" />
+        </Style>
+        <Style Selector="Button.icon">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="MinHeight" Value="22" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+        </Style>
+        <Style Selector="Button.sideitem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="CornerRadius" Value="5" />
+        </Style>
+
+        <!-- Editor tabs (middle) -->
+        <Style Selector="Border.tabstrip">
+            <Setter Property="Background" Value="{DynamicResource SidebarBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <Style Selector="Button.tab">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,1,0" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Padding" Value="14,7,6,7" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+        </Style>
+        <Style Selector="Button.tab.active">
+            <Setter Property="Background" Value="{DynamicResource PaneBackground}" />
+            <Setter Property="Foreground" Value="{DynamicResource ActiveTabText}" />
+        </Style>
+        <Style Selector="Button.tab.active /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource PaneBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="0,2,1,0" />
+        </Style>
+        <Style Selector="TextBlock.preview">
+            <Setter Property="FontStyle" Value="Italic" />
+        </Style>
+        <Style Selector="TextBlock.dirty">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="Button.tabclose">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="18" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+        </Style>
+
+        <!-- Note sections -->
+        <Style Selector="Button.subtle">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+        </Style>
+        <Style Selector="Button.placeholder">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+            <Setter Property="FontStyle" Value="Italic" />
+        </Style>
+        <Style Selector="Button.mode">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0,0,0,2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+        </Style>
+        <Style Selector="Button.mode.selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ActiveTabText}" />
+        </Style>
+        <Style Selector="Button.link">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0,2" />
+            <Setter Property="Foreground" Value="{DynamicResource LinkBrush}" />
+        </Style>
+        <Style Selector="TextBox.editor">
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="AcceptsTab" Value="True" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="MinHeight" Value="140" />
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Normal" />
+        </Style>
+        <Style Selector="Border.preview-box">
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="MinHeight" Value="140" />
+        </Style>
+        <Style Selector="Border.badge">
+            <Setter Property="Background" Value="{DynamicResource NoticeBackground}" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="6,1" />
+        </Style>
+        <Style Selector="Border.badge TextBlock">
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="Border.conflict">
+            <Setter Property="Background" Value="{DynamicResource NoticeBackground}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+
+        <!-- Rendered Markdown -->
+        <Style Selector="SelectableTextBlock.md-text">
+            <Setter Property="LineHeight" Value="22" />
+        </Style>
+        <Style Selector="TextBlock.md-link">
+            <Setter Property="Foreground" Value="{DynamicResource LinkBrush}" />
+            <Setter Property="TextDecorations" Value="Underline" />
+        </Style>
+        <Style Selector="TextBlock.md-link-missing">
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+            <Setter Property="TextDecorations" Value="Underline" />
+            <Setter Property="FontStyle" Value="Italic" />
+        </Style>
+        <Style Selector="Border.md-code">
+            <Setter Property="Background" Value="{DynamicResource CodeBackground}" />
+        </Style>
+        <Style Selector="Border.md-quote">
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+        </Style>
+        <Style Selector="Border.md-rule">
+            <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
+        </Style>
+        <Style Selector="Border.md-cell">
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+        </Style>
+        <Style Selector="Border.md-cell-header">
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="Background" Value="{DynamicResource CardBackground}" />
         </Style>
     </Application.Styles>
 </Application>

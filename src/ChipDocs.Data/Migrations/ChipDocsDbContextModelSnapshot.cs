@@ -19,7 +19,7 @@ partial class ChipDocsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129144204_InitialCreate";
+    public override string LastMigrationId => "20261201091338_NoteTemplates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -56,6 +56,10 @@ partial class ChipDocsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(40)")
                     .HasColumnName("lifecycle");
 
+                b.Property<Guid?>("NoteTemplateId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("note_template_id");
+
                 b.Property<string>("Package")
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)")
@@ -90,6 +94,9 @@ partial class ChipDocsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("FamilyId")
                     .HasDatabaseName("ix_chips_family_id");
+
+                b.HasIndex("NoteTemplateId")
+                    .HasDatabaseName("ix_chips_note_template_id");
 
                 b.HasIndex("PartNumber")
                     .IsUnique()
@@ -155,6 +162,86 @@ partial class ChipDocsDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_chip_families_manufacturer_id_name");
 
                 b.ToTable("chip_families");
+            });
+
+        modelBuilder.Entity("ChipDocs.Core.Entities.ChipNoteSection", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("BodyMarkdown")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("body_markdown");
+
+                b.Property<Guid>("ChipId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("chip_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .HasColumnType("text")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("Heading")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("heading");
+
+                b.Property<string>("Model")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("model");
+
+                b.Property<DateTimeOffset?>("ReviewedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("reviewed_at");
+
+                b.Property<string>("ReviewedBy")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("reviewed_by");
+
+                b.Property<string>("SectionKey")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("section_key");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("source");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("UpdatedBy")
+                    .HasColumnType("text")
+                    .HasColumnName("updated_by");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_chip_note_sections");
+
+                b.HasIndex("ChipId", "SectionKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_chip_note_sections_chip_id_section_key");
+
+                b.ToTable("chip_note_sections");
             });
 
         modelBuilder.Entity("ChipDocs.Core.Entities.Document", b =>
@@ -536,6 +623,105 @@ partial class ChipDocsDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("ChipDocs.Core.Entities.NoteTemplate", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .HasColumnType("text")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("Description")
+                    .HasColumnType("text")
+                    .HasColumnName("description");
+
+                b.Property<bool>("IsDefault")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_default");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("UpdatedBy")
+                    .HasColumnType("text")
+                    .HasColumnName("updated_by");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_note_templates");
+
+                b.HasIndex("Name")
+                    .IsUnique()
+                    .HasDatabaseName("ix_note_templates_name");
+
+                b.HasIndex(new[] { "IsDefault" }, "ix_note_templates_one_default")
+                    .IsUnique()
+                    .HasDatabaseName("ix_note_templates_is_default")
+                    .HasFilter("is_default");
+
+                b.ToTable("note_templates");
+            });
+
+        modelBuilder.Entity("ChipDocs.Core.Entities.NoteTemplateSection", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Guidance")
+                    .HasColumnType("text")
+                    .HasColumnName("guidance");
+
+                b.Property<string>("Heading")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("heading");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("key");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("sort_order");
+
+                b.Property<Guid>("TemplateId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("template_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_note_template_sections");
+
+                b.HasIndex("TemplateId", "Key")
+                    .IsUnique()
+                    .HasDatabaseName("ix_note_template_sections_template_id_key");
+
+                b.ToTable("note_template_sections");
+            });
+
         modelBuilder.Entity("ChipDocs.Core.Entities.Summary", b =>
             {
                 b.Property<Guid>("Id")
@@ -728,7 +914,15 @@ partial class ChipDocsDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_chips_chip_families_family_id");
 
+                b.HasOne("ChipDocs.Core.Entities.NoteTemplate", "NoteTemplate")
+                    .WithMany("Chips")
+                    .HasForeignKey("NoteTemplateId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_chips_note_templates_note_template_id");
+
                 b.Navigation("Family");
+
+                b.Navigation("NoteTemplate");
             });
 
         modelBuilder.Entity("ChipDocs.Core.Entities.ChipFamily", b =>
@@ -741,6 +935,18 @@ partial class ChipDocsDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_chip_families_manufacturers_manufacturer_id");
 
                 b.Navigation("Manufacturer");
+            });
+
+        modelBuilder.Entity("ChipDocs.Core.Entities.ChipNoteSection", b =>
+            {
+                b.HasOne("ChipDocs.Core.Entities.Chip", "Chip")
+                    .WithMany("NoteSections")
+                    .HasForeignKey("ChipId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_chip_note_sections_chips_chip_id");
+
+                b.Navigation("Chip");
             });
 
         modelBuilder.Entity("ChipDocs.Core.Entities.Document", b =>
@@ -818,6 +1024,18 @@ partial class ChipDocsDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("DocumentRevision");
             });
 
+        modelBuilder.Entity("ChipDocs.Core.Entities.NoteTemplateSection", b =>
+            {
+                b.HasOne("ChipDocs.Core.Entities.NoteTemplate", "Template")
+                    .WithMany("Sections")
+                    .HasForeignKey("TemplateId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_note_template_sections_note_templates_template_id");
+
+                b.Navigation("Template");
+            });
+
         modelBuilder.Entity("ChipDocs.Core.Entities.Summary", b =>
             {
                 b.HasOne("ChipDocs.Core.Entities.Chip", "Chip")
@@ -892,6 +1110,8 @@ partial class ChipDocsDbContextModelSnapshot : ModelSnapshot
             {
                 b.Navigation("Errata");
 
+                b.Navigation("NoteSections");
+
                 b.Navigation("Notes");
 
                 b.Navigation("Summaries");
@@ -919,6 +1139,13 @@ partial class ChipDocsDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Documents");
 
                 b.Navigation("Families");
+            });
+
+        modelBuilder.Entity("ChipDocs.Core.Entities.NoteTemplate", b =>
+            {
+                b.Navigation("Chips");
+
+                b.Navigation("Sections");
             });
 #pragma warning restore 612, 618
     }
