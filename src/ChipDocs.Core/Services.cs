@@ -7,7 +7,10 @@ public interface ICurrentUser
     string? UserId { get; }
 }
 
-/// <summary>Stores uploaded files by content hash. Local disk for now; swap for blob storage later.</summary>
+/// <summary>
+/// Stores uploaded files by content hash: a stored file's name (without extension) is its SHA-256.
+/// Local disk for now; swap for blob storage later.
+/// </summary>
 public interface IFileStore
 {
     /// <summary>Saves the stream. Saving identical content twice returns the same path.</summary>

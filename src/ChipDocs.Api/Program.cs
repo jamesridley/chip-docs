@@ -1,11 +1,19 @@
 using ChipDocs.Api;
+using ChipDocs.Api.Documents;
 using ChipDocs.Api.Endpoints;
 using ChipDocs.Api.Storage;
 using ChipDocs.Core;
 using ChipDocs.Data;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 
+// Reference manuals can run to tens of megabytes.
+const long MaxUploadBytes = 256L * 1024 * 1024;
+
 var builder = WebApplication.CreateBuilder(args);
+
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = MaxUploadBytes);
+builder.Services.Configure<FormOptions>(form => form.MultipartBodyLengthLimit = MaxUploadBytes);
 
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
@@ -25,6 +33,9 @@ builder.Services.AddSingleton<IFileStore>(sp =>
     return new LocalFileStore(Path.GetFullPath(root, env.ContentRootPath));
 });
 
+builder.Services.AddSingleton<PdfTextExtractor>();
+builder.Services.AddScoped<DatasheetImporter>();
+
 var app = builder.Build();
 
 if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
@@ -43,5 +54,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthChecks("/health");
 app.MapChipEndpoints();
+app.MapImportEndpoints();
+app.MapLibraryEndpoints();
 
 await app.RunAsync();

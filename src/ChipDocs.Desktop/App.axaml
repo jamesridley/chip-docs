@@ -4,7 +4,102 @@
              RequestedThemeVariant="Default">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="SidebarBackground" Color="#F3F4F6" />
+                    <SolidColorBrush x:Key="PaneBackground" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="CardBackground" Color="#F7F8FA" />
+                    <SolidColorBrush x:Key="DividerBrush" Color="#E2E4E8" />
+                    <SolidColorBrush x:Key="MutedText" Color="#6B7280" />
+                    <SolidColorBrush x:Key="AccentBrush" Color="#2F5FD0" />
+                    <SolidColorBrush x:Key="AccentHoverBrush" Color="#264FB0" />
+                    <SolidColorBrush x:Key="NoticeBackground" Color="#FFF6E0" />
+                    <SolidColorBrush x:Key="ErrorText" Color="#B42318" />
+                    <SolidColorBrush x:Key="DropOverlayBrush" Color="#E8F6F7F9" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="SidebarBackground" Color="#1F2125" />
+                    <SolidColorBrush x:Key="PaneBackground" Color="#26282C" />
+                    <SolidColorBrush x:Key="CardBackground" Color="#2E3035" />
+                    <SolidColorBrush x:Key="DividerBrush" Color="#3A3D42" />
+                    <SolidColorBrush x:Key="MutedText" Color="#A0A6B0" />
+                    <SolidColorBrush x:Key="AccentBrush" Color="#4C7BE8" />
+                    <SolidColorBrush x:Key="AccentHoverBrush" Color="#5B88F0" />
+                    <SolidColorBrush x:Key="NoticeBackground" Color="#3B3220" />
+                    <SolidColorBrush x:Key="ErrorText" Color="#F97066" />
+                    <SolidColorBrush x:Key="DropOverlayBrush" Color="#E81F2125" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
     <Application.Styles>
         <Fluent2Theme />
+        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
+
+        <Style Selector="TextBlock.h1">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.h2">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+        </Style>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+        </Style>
+        <Style Selector="TextBlock.field">
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.error">
+            <Setter Property="Foreground" Value="{DynamicResource ErrorText}" />
+        </Style>
+
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+
+        <Style Selector="GridSplitter.pane">
+            <Setter Property="Width" Value="5" />
+            <Setter Property="MinWidth" Value="5" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="ResizeDirection" Value="Columns" />
+        </Style>
+
+        <Style Selector="DataGridColumnHeader">
+            <Setter Property="Background" Value="{DynamicResource PaneBackground}" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+            <Setter Property="SeparatorBrush" Value="Transparent" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="12,0,4,0" />
+        </Style>
+        <Style Selector="DataGridCell">
+            <Setter Property="Padding" Value="4,0" />
+        </Style>
+
+        <Style Selector="ListBox.sidebar">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="8,0" />
+        </Style>
+        <Style Selector="ListBox.sidebar ListBoxItem">
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
     </Application.Styles>
 </Application>

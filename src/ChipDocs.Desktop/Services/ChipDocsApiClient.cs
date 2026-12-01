@@ -1,17 +1,154 @@
+using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using ChipDocs.Contracts;
 using ChipDocs.Contracts.Chips;
+using ChipDocs.Contracts.Imports;
 
 namespace ChipDocs.Desktop.Services;
 
 /// <summary>Typed wrapper around the ChipDocs API. The desktop app never talks to Postgres directly.</summary>
 public sealed class ChipDocsApiClient(HttpClient http)
 {
-    public async Task<IReadOnlyList<ChipListItem>> ListChipsAsync(string? search, CancellationToken ct = default)
-    {
-        var url = string.IsNullOrWhiteSpace(search)
-            ? "api/chips"
-            : $"api/chips?search={Uri.EscapeDataString(search.Trim())}";
+    public Uri? BaseAddress => http.BaseAddress;
 
-        return await http.GetFromJsonAsync<List<ChipListItem>>(url, ct) ?? [];
+    public async Task<IReadOnlyList<ChipListItem>> ListChipsAsync(
+        string? search, Guid? manufacturerId, bool newestFirst, CancellationToken ct = default)
+    {
+        var query = new List<string>();
+        if (!string.IsNullOrWhiteSpace(search))
+            query.Add($"search={Uri.EscapeDataString(search.Trim())}");
+        if (manufacturerId is { } id)
+            query.Add($"manufacturerId={id}");
+        if (newestFirst)
+            query.Add("sort=recent");
+
+        var url = query.Count == 0 ? "api/chips" : $"api/chips?{string.Join('&', query)}";
+        return await GetAsync<List<ChipListItem>>(url, ct);
+    }
+
+    public Task<ChipDetails> GetChipAsync(Guid id, CancellationToken ct = default) =>
+        GetAsync<ChipDetails>($"api/chips/{id}", ct);
+
+    public async Task<IReadOnlyList<ManufacturerListItem>> ListManufacturersAsync(CancellationToken ct = default) =>
+        await GetAsync<List<ManufacturerListItem>>("api/manufacturers", ct);
+
+    /// <summary>Uploads a PDF and returns what the API read from it. Nothing is added to the library yet.</summary>
+    public async Task<PdfImportPreview> ImportPdfAsync(Stream pdf, string fileName, CancellationToken ct = default)
+    {
+        using var content = new MultipartFormDataContent();
+        var file = new StreamContent(pdf);
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        content.Add(file, "file", fileName);
+
+        using var response = await http.PostAsync("api/imports/pdf", content, ct);
+        return await ReadAsync<PdfImportPreview>(response, ct);
+    }
+
+    public async Task<ChipDetails> CreateChipAsync(CreateChipRequest request, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsJsonAsync("api/chips", request, ct);
+        return await ReadAsync<ChipDetails>(response, ct);
+    }
+
+    /// <summary>Downloads a revision's PDF to a temp folder (once per revision) and returns the local path.</summary>
+    public async Task<string> DownloadRevisionAsync(Guid revisionId, string fileName, CancellationToken ct = default)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "ChipDocs", revisionId.ToString("N"));
+        var path = Path.Combine(folder, SafeFileName(fileName));
+        if (File.Exists(path))
+        {
+            return path;
+        }
+
+        Directory.CreateDirectory(folder);
+        using var response = await http.GetAsync(
+            $"api/document-revisions/{revisionId}/file", HttpCompletionOption.ResponseHeadersRead, ct);
+        await EnsureSuccessAsync(response, ct);
+
+        var partial = path + ".download";
+        await using (var file = File.Create(partial))
+        {
+            await response.Content.CopyToAsync(file, ct);
+        }
+
+        File.Move(partial, path, overwrite: true);
+        return path;
+    }
+
+    private async Task<T> GetAsync<T>(string url, CancellationToken ct)
+    {
+        using var response = await http.GetAsync(url, ct);
+        return await ReadAsync<T>(response, ct);
+    }
+
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct)
+    {
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<T>(ct)
+               ?? throw new ApiException("The API returned an empty response.", response.StatusCode);
+    }
+
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = await response.Content.ReadAsStringAsync(ct);
+            throw new ApiException(ApiException.Describe(response.StatusCode, body), response.StatusCode);
+        }
+    }
+
+    private static string SafeFileName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var safe = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim();
+        return safe.Length == 0 ? "document.pdf" : safe;
+    }
+}
+
+/// <summary>The API answered with an error; the message is written for the user.</summary>
+public sealed class ApiException(string message, HttpStatusCode statusCode) : Exception(message)
+{
+    public HttpStatusCode StatusCode { get; } = statusCode;
+
+    /// <summary>Turns a validation problem, conflict message or problem details body into one sentence.</summary>
+    internal static string Describe(HttpStatusCode status, string body)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(body);
+            var root = json.RootElement;
+            if (root.ValueKind == JsonValueKind.String && root.GetString() is { Length: > 0 } text)
+            {
+                return text;
+            }
+
+            if (root.ValueKind == JsonValueKind.Object)
+            {
+                if (root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object)
+                {
+                    return string.Join(" ", errors.EnumerateObject()
+                        .SelectMany(p => p.Value.EnumerateArray())
+                        .Select(v => v.GetString()));
+                }
+
+                if (root.TryGetProperty("detail", out var detail) && detail.GetString() is { Length: > 0 } d)
+                {
+                    return d;
+                }
+
+                if (root.TryGetProperty("title", out var title) && title.GetString() is { Length: > 0 } t)
+                {
+                    return t;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Not JSON; fall through.
+        }
+
+        return $"The API returned {(int)status} {status}.";
     }
 }

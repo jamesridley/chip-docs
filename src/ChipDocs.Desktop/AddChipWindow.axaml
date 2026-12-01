@@ -1,0 +1,115 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:ChipDocs.Desktop.ViewModels"
+        mc:Ignorable="d" d:DesignWidth="560"
+        x:Class="ChipDocs.Desktop.AddChipWindow"
+        x:DataType="vm:AddChipViewModel"
+        Title="{Binding Heading}" Width="580" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="24,20,24,20">
+        <TextBlock DockPanel.Dock="Top" Classes="h1" Margin="0,0,0,14" Text="{Binding Heading}" />
+
+        <Border DockPanel.Dock="Top" IsVisible="{Binding HasPdf}" Background="{DynamicResource CardBackground}"
+                CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
+            <StackPanel Spacing="2">
+                <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding FileName}" />
+                <TextBlock Classes="muted" Text="{Binding FileMeta}" />
+                <TextBlock Classes="muted" Margin="0,4,0,0" TextWrapping="Wrap"
+                           Text="These details were read from the PDF. Check them before adding the chip." />
+            </StackPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Top" Background="{DynamicResource NoticeBackground}" CornerRadius="8"
+                Padding="12,10" Margin="0,0,0,10"
+                IsVisible="{Binding AlreadyImportedNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock TextWrapping="Wrap" Text="{Binding AlreadyImportedNote}" />
+        </Border>
+
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right"
+                    Spacing="8" Margin="0,18,0,0">
+            <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
+            <Button Classes="primary" Content="Add chip" Command="{Binding SaveCommand}" IsDefault="True" />
+        </StackPanel>
+
+        <TextBlock DockPanel.Dock="Bottom" Classes="error" Margin="0,12,0,0" TextWrapping="Wrap"
+                   Text="{Binding ErrorMessage}"
+                   IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+        <StackPanel Spacing="10">
+            <TextBlock Classes="section" Margin="0,6,0,0" Text="CHIP" />
+
+            <Grid ColumnDefinitions="120,*">
+                <TextBlock Classes="field" Text="Part number *" />
+                <TextBox Grid.Column="1" Text="{Binding PartNumber}" PlaceholderText="e.g. STM32F407VGT6" />
+            </Grid>
+            <Grid ColumnDefinitions="120,*" IsVisible="{Binding HasPartNumberSuggestions}">
+                <TextBlock Classes="field" FontSize="12" Text="Also found" />
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding PartNumberSuggestions}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PartNumberSuggestion">
+                            <Button Margin="0,0,6,6" Padding="8,2" FontSize="12"
+                                    Content="{Binding Value}" Command="{Binding UseCommand}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+            <Grid ColumnDefinitions="120,*">
+                <TextBlock Classes="field" Text="Manufacturer *" />
+                <AutoCompleteBox Grid.Column="1" Text="{Binding Manufacturer}" ItemsSource="{Binding Manufacturers}"
+                                 FilterMode="ContainsOrdinal" MinimumPrefixLength="1"
+                                 PlaceholderText="e.g. STMicroelectronics" />
+            </Grid>
+            <Grid ColumnDefinitions="120,*">
+                <TextBlock Classes="field" Text="Family *" />
+                <TextBox Grid.Column="1" Text="{Binding Family}" PlaceholderText="e.g. STM32F4" />
+            </Grid>
+            <Grid ColumnDefinitions="120,*">
+                <TextBlock Classes="field" Text="Package" />
+                <TextBox Grid.Column="1" Text="{Binding Package}" PlaceholderText="e.g. LQFP100" />
+            </Grid>
+            <Grid ColumnDefinitions="120,*">
+                <TextBlock Classes="field" Text="Lifecycle" />
+                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Lifecycles}"
+                          SelectedItem="{Binding SelectedLifecycle}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:Choice">
+                            <TextBlock Text="{Binding Label}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </Grid>
+
+            <StackPanel Spacing="10" IsVisible="{Binding HasPdf}">
+                <TextBlock Classes="section" Margin="0,12,0,0" Text="DOCUMENT" />
+                <Grid ColumnDefinitions="120,*">
+                    <TextBlock Classes="field" Text="Title" />
+                    <TextBox Grid.Column="1" Text="{Binding DocumentTitle}" TextWrapping="Wrap" />
+                </Grid>
+                <Grid ColumnDefinitions="120,*">
+                    <TextBlock Classes="field" Text="Type" />
+                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding DocumentTypes}"
+                              SelectedItem="{Binding SelectedDocumentType}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:Choice">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </Grid>
+                <Grid ColumnDefinitions="120,*,Auto,140">
+                    <TextBlock Classes="field" Text="Doc number" />
+                    <TextBox Grid.Column="1" Text="{Binding DocNumber}" PlaceholderText="e.g. DS8626" />
+                    <TextBlock Grid.Column="2" Classes="field" Margin="14,0,10,0" Text="Revision" />
+                    <TextBox Grid.Column="3" Text="{Binding Revision}" PlaceholderText="e.g. Rev 9" />
+                </Grid>
+            </StackPanel>
+        </StackPanel>
+    </DockPanel>
+</Window>

@@ -21,11 +21,25 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var apiUrl = Environment.GetEnvironmentVariable("CHIPDOCS_API_URL") ?? DefaultApiUrl;
-            var http = new HttpClient { BaseAddress = new Uri(apiUrl.TrimEnd('/') + "/") };
+            var http = new HttpClient
+            {
+                BaseAddress = new Uri(apiUrl.TrimEnd('/') + "/"),
+                // Large reference manuals take a while to upload and read.
+                Timeout = TimeSpan.FromMinutes(10),
+            };
             var viewModel = new MainWindowViewModel(new ChipDocsApiClient(http));
 
-            desktop.MainWindow = new MainWindow { DataContext = viewModel };
+            var window = new MainWindow { DataContext = viewModel };
+            desktop.MainWindow = window;
             viewModel.LoadCommand.Execute(null);
+
+            // "ChipDocs.Desktop.exe datasheet.pdf" (or Open with) goes straight to the Add chip dialog.
+            if (desktop.Args?.FirstOrDefault(a => a.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) && File.Exists(a))
+                is { } pdfPath)
+            {
+                window.Opened += async (_, _) => await viewModel.ImportFileAsync(new PickedFile(
+                    Path.GetFileName(pdfPath), () => Task.FromResult<Stream>(File.OpenRead(pdfPath))));
+            }
         }
 
         base.OnFrameworkInitializationCompleted();
