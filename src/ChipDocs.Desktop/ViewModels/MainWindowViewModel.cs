@@ -415,7 +415,7 @@ public partial class MainWindowViewModel : ObservableObject, IWorkspace
     {
         HttpRequestException http =>
             $"Can't reach the ChipDocs API at {Api.BaseAddress} ({http.Message}). " +
-            @"Running locally? Start it with .\dev -NoDesktop, then press Refresh.",
+            @"Running locally? Start it with .\dev.cmd -NoDesktop, then press Refresh.",
         _ => ex.Message,
     };
 }

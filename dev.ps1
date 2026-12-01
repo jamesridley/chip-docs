@@ -62,7 +62,7 @@ if ($LASTEXITCODE -ne 0) {
 
 # 3. Build. The desktop app's files can't be replaced while it's open.
 if (-not $NoDesktop -and (Get-Process ChipDocs.Desktop -ErrorAction SilentlyContinue)) {
-    throw 'The ChipDocs desktop app is already open. Close it first, or run .\dev -NoDesktop to start just the API.'
+    throw 'The ChipDocs desktop app is already open. Close it first, or run .\dev.cmd -NoDesktop to start just the API.'
 }
 
 # A running API locks its own files, so leave it out of the build if one is already up.

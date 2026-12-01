@@ -1,192 +1,246 @@
 # ChipDocs
 
-A team tool for tracking and summarising chip documentation: datasheets, reference manuals,
-errata and app notes, with notes and summaries per chip and per document revision.
+ChipDocs keeps your team's knowledge about the chips you use in one place. Drop in a datasheet and
+ChipDocs reads it, files it under the right manufacturer, and gives the chip a note laid out like
+every other chip's note. Claude can draft those notes from the datasheet, citing the page for every
+fact, and nothing it writes goes into a note until someone on the team has checked it.
 
+![A chip note in ChipDocs: an AI-written section that has been reviewed, an AI draft of the key specs waiting for review with a page link after every value, and a section still being drafted](docs/images/ai-drafts.png)
+
+## What you can do
+
+- **Add a chip by dropping its datasheet.** The part number, manufacturer, family, document type and
+  revision are read from the PDF for you to check.
+- **Keep notes that look the same for every chip.** The team decides the sections (Overview, Power &
+  supply, Gotchas…) once, in a note template.
+- **Link things together.** `[[STM32F407VGT6]]` links to another chip and `[[RM0090#p812]]` links to a page
+  of a document.
+- **Let Claude draft notes from the documents**, with page citations. You accept, edit or discard
+  each draft.
+- **Work as a team.** Everyone uses the same server, and if two people edit the same section,
+  ChipDocs catches it instead of losing someone's work.
+
+## Getting started
+
+### What you need
+
+- Windows 10 or 11. The helper script is PowerShell; on macOS or Linux, see
+  [running the pieces by hand](docs/development.md#running-the-pieces-by-hand).
+- The [.NET 11 SDK](https://dotnet.microsoft.com/download)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), running
+- Git
+
+### 1. Get the code
+
+Clone the repository (or copy the folder), then open PowerShell in it:
+
+```powershell
+cd chip_doc_tool
 ```
-Avalonia desktop app  ──HTTP──▶  ASP.NET Core API  ──▶  Postgres
-                                        └──────────▶  PDF files on the server's disk
+
+### 2. Start ChipDocs
+
+```powershell
+.\dev.cmd
 ```
 
-The desktop app never connects to Postgres; only the API has the connection string.
+This starts Docker Desktop if it isn't running, then the database, then the ChipDocs API, then the app.
+The first run takes a few minutes while it downloads the database image and builds.
 
-## Projects
+Type `.\dev.cmd`, not `.\dev`: in PowerShell, `.\dev` runs `dev.ps1`, and Windows blocks scripts unless
+your PowerShell settings allow them. `dev.cmd` runs the same script without changing any settings.
 
-| Project | Purpose |
+Leave the window that runs the script open: it's running the API. Press Ctrl+C in it to stop.
+
+### 3. Add your first chip
+
+Drag a datasheet PDF onto the ChipDocs window. Check the details it read from the PDF, fix anything
+that's wrong, and click **Add chip**. The chip's note opens, ready to fill in.
+
+### 4. Turn on AI drafts (optional)
+
+ChipDocs works without this. To let Claude draft notes, give the API an Anthropic API key.
+
+1. **Get a key.** Sign in at [console.anthropic.com](https://console.anthropic.com), open **API keys**
+   and create one. The account needs billing set up. Keep the key private; anyone who has it can spend
+   on your account.
+
+2. **Save it for ChipDocs.** Run these from the ChipDocs folder. The first line asks for the key without
+   showing it, so it doesn't end up in your PowerShell history:
+
+   ```powershell
+   $key = Read-Host "Anthropic API key" -AsSecureString
+   ```
+
+   ```powershell
+   dotnet user-secrets set Ai:ApiKey ([Net.NetworkCredential]::new('', $key).Password) --project src/ChipDocs.Api
+   ```
+
+   The key is stored in your user profile, outside this folder, so it can't be committed by accident.
+
+3. **Restart ChipDocs.** Press Ctrl+C in the window running `.\dev.cmd`, answer `Y`, then run `.\dev.cmd` again.
+
+4. **Check it worked.** Open a chip that has a datasheet. The **✨ Draft empty sections** button at the
+   top of its note should now be clickable. If it's greyed out, hover over it to see why.
+
+Try **✨ Draft** on a single section first to see the quality and cost before drafting whole notes.
+
+## Using ChipDocs
+
+### The window
+
+- **Left:** your chips, grouped by manufacturer, with a filter box. Below them are the note templates.
+- **Middle:** tabs of open notes, templates and document pages.
+  - Single-click a chip to look at its note in a temporary tab, shown in italics, which your next
+    click replaces.
+  - Double-click a chip, or start editing, to keep its tab open.
+- **Right:** the chip's details and its documents. **Open PDF** opens a document in your PDF viewer.
+
+| Shortcut | Does |
 |---|---|
-| `src/ChipDocs.Core` | Entities and interfaces (`IFileStore`, `ISummaryGenerator`, `ICurrentUser`) |
-| `src/ChipDocs.Data` | EF Core `DbContext`, table configuration and migrations (Npgsql, snake_case names) |
-| `src/ChipDocs.Contracts` | Request/response types shared by the API and the desktop app |
-| `src/ChipDocs.Api` | Minimal API, local file store, Dockerfile |
-| `src/ChipDocs.Desktop` | Avalonia 12 app (MVVM with CommunityToolkit.Mvvm) |
-| `tests/ChipDocs.Tests` | xUnit; API and schema tests run against a real Postgres via Testcontainers |
+| Ctrl+S | Saves what you're editing |
+| Ctrl+W | Closes the tab |
+| Ctrl+Enter | Saves the section you're editing |
+| Esc | Cancels editing a section |
 
-## Running locally
+### Adding chips
 
-Needs the .NET 11 SDK and Docker Desktop. The desktop app only works while the API is running, and the API needs Postgres.
-One script starts everything in order:
+- **Drag a datasheet PDF** onto the window, or use **+ Add chip → Import datasheet PDF…**.
+  - If the PDF mentions several part numbers, the others show as suggestions you can click.
+  - The PDF is attached to the chip, and its text is saved page by page.
+- **+ Add chip → Enter details manually…** adds a chip without a document.
+- Adding a second chip from the same PDF links the document to both chips rather than storing it twice.
+- You can open a PDF with `ChipDocs.Desktop.exe` to go straight to adding it.
 
-```powershell
-.\dev               # Docker → Postgres → API (http://localhost:5092) → desktop app
-.\dev -NoDesktop    # Postgres and the API only, e.g. when you run the app from your IDE
+### Writing notes
+
+Each note has the sections of its template. Click **Edit** on a section, or click an empty section, to
+write in Markdown. Use **Preview** to check how it looks, then **Save**.
+
+| Write | To get |
+|---|---|
+| `**bold**`, `*italic*`, `` `code` `` | **bold**, *italic*, `code` |
+| `- item` | a bullet list |
+| `\| a \| b \|` rows | a table |
+| `[[STM32F407VGT6]]` | a link to that chip's note |
+| `[[RM0090#p812]]` or `[[RM0090#p812\|DMA limits]]` | a link to page 812 of that document, optionally with your own text |
+
+Documents are found by their doc number (such as `RM0090`), or by the start of their title. Clicking a
+page link opens that page's text in a tab, with **Open PDF** for the real layout. A link that doesn't
+match anything is shown faded.
+
+At the bottom of a note, **Linked from** lists the other notes that link to this chip.
+
+If someone else saves a section while you're editing it, ChipDocs shows you their version. Choose
+**Keep mine** or **Use theirs**.
+
+### AI drafts
+
+- **✨ Draft** on a section asks Claude to write that section.
+- **✨ Draft empty sections** at the top of a note drafts every section that's still empty.
+
+Drafts are written in the background. A section shows "Claude is drafting this section…" until its
+draft is ready.
+
+A finished draft appears under its section. It's labelled **AI draft**, or **Suggested replacement** if
+the section already had text. Every fact is followed by a link to the page it came from, such as
+**p.5**. Check them, then choose:
+
+- **Accept** to make it the section's text. It's marked "Written by AI, reviewed".
+- **Edit** to fix it first. Saving your edit counts as reviewing it.
+- **Discard** to throw it away, or **Redraft** to ask again.
+
+**What Claude reads:** the chip's documents, datasheets first. Whole PDFs are sent while they fit,
+so it can see tables and figures. For very large documents, such as reference manuals, it gets the pages
+that best match the section. The template section's description tells it what to write. It's told to
+use only the documents and to say when they don't cover something.
+
+**Cost:** drafts use Claude Opus 5.5, at $4 per million input tokens and $20 per million output tokens.
+The first section of a chip pays to read its documents. Other sections of the same chip drafted soon
+after reuse that reading at a twentieth of the price. The window running the API shows the tokens each
+draft used.
+
+### Note templates
+
+Templates are under **Note templates** on the left. Click one to edit it, or **+** to make a new one.
+A template is written in Markdown:
+
+```markdown
+# Microcontroller
+Notes for MCUs.
+
+## Power & supply {#power}
+Supply ranges, power-up sequencing, current-draw surprises.
+
+## Gotchas {#gotchas}
+Anything surprising or easy to get wrong.
 ```
 
-`dev.cmd` runs `dev.ps1` with `-ExecutionPolicy Bypass` for that one process, so it works on machines
-that only allow signed scripts, and it changes no settings.
+- `#` names the template, and each `##` line is a section.
+- The text under a section is shown in empty sections, and it's Claude's instruction when drafting.
+- `{#power}` is the section's id. ChipDocs adds one when you save if it's missing. Keep it when you
+  rename a section, and existing notes stay attached.
 
-Press Ctrl+C to stop the API. Postgres keeps running until `docker compose down`.
-To point the desktop app at another server, set `CHIPDOCS_API_URL`.
+One template is the **default** for new chips. To give a chip a different template, pick one from
+**Template** at the top of its note. Text in sections the new template doesn't have is kept and marked
+"not in template".
 
-To do it by hand instead:
+## Running ChipDocs for your team
 
-```powershell
-docker compose up -d                              # Postgres on localhost:5432
-dotnet run --project src/ChipDocs.Api             # applies migrations on startup
-dotnet run --project src/ChipDocs.Desktop
-```
+One person runs the database and API on a machine everyone can reach, and everyone else just runs the app.
 
-`src/ChipDocs.Api/ChipDocs.Api.http` has sample requests.
+> ChipDocs doesn't have sign-in yet. Anyone who can reach the server can read and change everything,
+> so only run it on a trusted network.
 
-## The desktop app
+**On the server**
 
-It's laid out like VS Code:
+1. Copy `.env.example` to `.env` and set a strong `POSTGRES_PASSWORD`. To turn on AI drafts, set
+   `ANTHROPIC_API_KEY` too. Teammates don't need a key; only the server does.
+2. Start it:
 
-- **Left:** the chips, grouped by manufacturer with a filter box, and the note templates below them.
-  Single-click a chip to open its note in a preview tab (italic title, replaced by the next single-click).
-  Double-click, or start editing, to keep the tab.
-- **Middle:** tabs of open chip notes, note templates and document pages. Ctrl+S saves and Ctrl+W closes a tab.
-- **Right:** the active chip's details and documents, with Open PDF.
+   ```powershell
+   docker compose --profile server up -d --build
+   ```
 
-## Chip notes
+   The API listens on port 8080. Allow that port through the server's firewall.
+3. Back up both Docker volumes, `pgdata` (the database) and `files` (the PDFs), at the same time. Each
+   is useless without the other.
 
-Every chip's note has the sections of a **note template**, in the template's order, so notes look the
-same across chips. Each section is Markdown, saved on its own. Click **Edit** (or an empty section), write,
-switch to **Preview** to check it, and save with **Save**, Ctrl+Enter or Ctrl+S. Esc cancels.
+**For each teammate**
 
-- **Links:** `[[STM32F407VGT6]]` opens that chip's note. `[[RM0090#p812]]` or `[[RM0090#p812|label]]` opens
-  page 812 of that document as a tab showing its text, with Open PDF. Documents are matched by doc number,
-  then by title (a prefix is enough). Links that match nothing are shown faded. **Linked from** at the end of
-  a note lists the other notes that link to the chip.
-- **Edits that clash:** if someone else saved the section while you were editing, you're shown their
-  version and choose **Keep mine** or **Use theirs**. Nothing is silently overwritten.
-- **Templates** are Markdown too. Edit one from **Note templates** on the left, or add one with **+**:
-
-  ```markdown
-  # Microcontroller
-  Optional description.
-
-  ## Power & supply {#power}
-  Guidance: what belongs here. It's shown in empty sections, and will be the AI's instruction.
-  ```
-
-  `# ` names the template, each `## ` is a section, and `{#key}` is the section's stable id. Keys are
-  generated when missing and always written out on save, so renaming a heading later keeps the text.
-  If a chip switches to a template without one of its sections, that text is kept and shown with a
-  "not in template" badge. One template is the default, and chips without their own template use it.
-  A starter **Default** template is created automatically.
-
-## AI drafts
-
-Claude can draft note sections from a chip's documents, with page citations. Nothing it writes goes into a
-note until a person reviews it.
-
-- **✨ Draft** on a section, or **✨ Draft empty sections** at the top of a note, queues drafts. They're
-  written in the background on the API server, so the API key never leaves the server.
-- Each draft appears under its section as **AI draft**, or as **Suggested replacement** when the section
-  already has text. Its citations are page links such as `[[DS8626#p12|p.12]]` that open the cited page.
-  - **Accept** makes it the section's text, marked "Written by AI, reviewed".
-  - **Edit** opens it in the editor; saving it counts as the review.
-  - **Discard** and **Redraft** do what they say.
-- If someone changed the section while you were reviewing, Accept is refused and you're asked to look again.
-- Claude is told to work only from the attached documents and to say when they don't cover something.
-  The template section's guidance is its instruction.
-
-**What Claude is given:** the chip's documents, datasheets first. Each document goes in as the whole PDF,
-so tables and figures are visible, until `Ai:MaxPdfPages` / `Ai:MaxPdfBytes` per request are used up.
-Larger documents, such as reference manuals, contribute their `Ai:MaxTextPagesPerDocument` pages that
-best match the section, as extracted text.
-
-**Turning it on:** the API needs an Anthropic API key. Without one, drafting shows as unavailable.
+Build the app once, then share the `publish\desktop` folder. It runs without .NET installed:
 
 ```powershell
-dotnet user-secrets set Ai:ApiKey <your-key> --project src/ChipDocs.Api   # development
+dotnet publish src/ChipDocs.Desktop -c Release -r win-x64 --self-contained -o publish\desktop
 ```
 
-On a server, set `ANTHROPIC_API_KEY` (docker-compose passes it through from `.env`).
-
-**Model and cost:** `Ai:Model` defaults to `claude-opus-5-5` at `Ai:Effort` high. Opus 5.5 costs $4 per
-million input tokens and $20 per million output tokens. The documents are sent first and cached, so the
-other sections of the same chip drafted within a few minutes read them at the cache price ($0.20 per
-million). Each draft's token counts are logged by the API and stored with the draft. Refusal fallbacks
-are on: if a safety check declines a request, the server re-serves it on a fallback model.
-
-## Adding chips
-
-- **Drop a datasheet PDF** anywhere on the window, or use **Add chip → Import datasheet PDF…**.
-  The API reads the PDF and fills in the Add chip dialog: part number (other candidates appear as
-  clickable suggestions), manufacturer, family, document title, type, doc number and revision. Check the
-  details and press **Add chip**. The PDF's text is stored page by page for search.
-- **Add chip → Enter details manually…** adds a chip without a document.
-- `ChipDocs.Desktop.exe path\to\datasheet.pdf` opens the dialog for that file, so the app also works with Open with.
-- If the same PDF is already in the library, the new chip shares that document instead of storing a copy.
-
-Detection is heuristic. It looks at the title (the largest text on page 1), the PDF's properties and the
-first three pages, and knows common manufacturer names. Unknown makers are taken from the copyright line.
-Tests cover the cases in `DatasheetMetadataDetectorTests`.
-
-## Team server
+Each person points the app at the server once, then opens `ChipDocs.Desktop.exe`:
 
 ```powershell
-copy .env.example .env      # then set a real POSTGRES_PASSWORD
-docker compose --profile server up -d --build     # Postgres + API on port 8080
+setx CHIPDOCS_API_URL http://your-server:8080
 ```
 
-Back up the `pgdata` and `files` volumes together, because the database stores paths into the file store.
+## Troubleshooting
 
-## Database changes
+| You see | What to do |
+|---|---|
+| "Can't reach the ChipDocs API" in the status bar | The API isn't running. Run `.\dev.cmd -NoDesktop`, or `.\dev.cmd` to open the app too. On a team setup, check `CHIPDOCS_API_URL` and that the server is up. |
+| "…is not digitally signed" or "running scripts is disabled" | Run `.\dev.cmd` rather than `.\dev` or `.\dev.ps1`. |
+| "The ChipDocs desktop app is already open" | Close the open ChipDocs window, then run `.\dev.cmd` again. |
+| Docker Desktop doesn't start, or shows a WSL error | Restart Docker Desktop. If the error mentions a WSL distribution whose files were deleted, remove it with `wsl --unregister <name>`. |
+| The ✨ buttons are greyed out | Hover over them for the reason: either no API key (see [step 4](#4-turn-on-ai-drafts-optional)) or the chip has no datasheet yet. |
+| A draft says the API key was rejected | The key is wrong or was revoked. Save it again (step 4) and restart. |
+| A draft says Claude is busy (rate limited) | Wait a minute, then click **Try again**. |
 
-```powershell
-dotnet tool restore
-dotnet ef migrations add <Name> --project src/ChipDocs.Data --startup-project src/ChipDocs.Api --output-dir Migrations
-```
+## Limitations
 
-## Tests
+- No sign-in or permissions yet.
+- You can't edit or delete chips, or add more documents to a chip, after adding it.
+- The filter box matches chip names only. Searching inside documents isn't in the app yet.
+- Page links open the page's extracted text, not the PDF at that page.
+- AI drafts are queued on one API server at a time.
 
-```powershell
-dotnet test
-```
+## For developers
 
-`LocalFileStoreTests`, `DatasheetMetadataDetectorTests`, `NoteFormatTests` and `ClaudeGeneratorTests` run
-without Docker. Everything else starts a `postgres:18` container. Tests never call Claude: a stand-in
-generator (`FakeNoteSectionGenerator`) replaces it.
-
-## Built into the schema
-
-- **Row versions:** every editable table uses Postgres `xmin`. A save based on stale data throws instead of overwriting.
-- **Audit columns:** `created_at/by` and `updated_at/by` are filled by `AuditInterceptor`. They stay empty until sign-in is added.
-- **Full-text search:** `document_pages.search_vector` is a generated `tsvector` with a GIN index. Text is stored per page so hits and AI summaries can cite page numbers.
-- **Part-number search:** a trigram (`pg_trgm`) index on `chips.part_number`, so `ILIKE '%f407%'` stays fast.
-- **Duplicate files:** `document_revisions.sha256` is unique, and files are stored under their hash.
-- **Current revision:** at most one current revision per document, enforced by a partial unique index.
-- **AI summaries:** each summary records `source`, `model` and `reviewed_by/at`. An AI summary isn't trusted until someone reviews it.
-
-## Decisions so far
-
-- Used by a team → the API sits between the app and the database.
-- AI drafts run on the server with Claude (`INoteSectionGenerator`), cite their sources, and never enter a note unreviewed.
-- PDFs on the API server's local disk for now → `LocalFileStore`, which can be swapped for blob storage.
-- No linking of chips to boards/products for now.
-
-## Not built yet
-
-- Sign-in and roles. Still to decide: Microsoft Entra ID, or ASP.NET Core Identity accounts.
-- HTTPS on the API (terminate TLS at a reverse proxy or configure Kestrel).
-- Drafting several chips overnight through the Batch API, which costs half as much. Drafts are queued
-  in memory on one API server, so a second server would run its own queue.
-- Opening a PDF at a specific page. Page links show the page's extracted text; Open PDF opens the whole file.
-- An insert-link helper in the editor, and a nicer editor (line numbers, Markdown highlighting).
-- History of past versions of note sections.
-- Template-defined spec fields (supply voltage, flash, …) for comparing chips.
-- Editing or deleting chips, adding more documents to an existing chip, and switching a document's current revision.
-- Full-text search in the app. Page text is stored and indexed, but the filter box only matches chip names so far.
-- Errata endpoints.
+How it's built, running the parts by hand, tests and database changes are in
+[docs/development.md](docs/development.md).
