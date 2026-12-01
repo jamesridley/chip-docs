@@ -229,7 +229,11 @@ public partial class MainWindowViewModel : ObservableObject, IWorkspace
     [RelayCommand]
     private Task SaveActiveAsync() => ActiveTab?.SaveAsync() ?? Task.CompletedTask;
 
-    private void Detach(TabViewModel tab) => tab.PropertyChanged -= OnTabChanged;
+    private void Detach(TabViewModel tab)
+    {
+        tab.PropertyChanged -= OnTabChanged;
+        tab.OnClosed();
+    }
 
     private void OnTabChanged(object? sender, PropertyChangedEventArgs e)
     {

@@ -85,6 +85,41 @@ switch to **Preview** to check it, and save with **Save**, Ctrl+Enter or Ctrl+S.
   "not in template" badge. One template is the default, and chips without their own template use it.
   A starter **Default** template is created automatically.
 
+## AI drafts
+
+Claude can draft note sections from a chip's documents, with page citations. Nothing it writes goes into a
+note until a person reviews it.
+
+- **✨ Draft** on a section, or **✨ Draft empty sections** at the top of a note, queues drafts. They're
+  written in the background on the API server, so the API key never leaves the server.
+- Each draft appears under its section as **AI draft**, or as **Suggested replacement** when the section
+  already has text. Its citations are page links such as `[[DS8626#p12|p.12]]` that open the cited page.
+  - **Accept** makes it the section's text, marked "Written by AI, reviewed".
+  - **Edit** opens it in the editor; saving it counts as the review.
+  - **Discard** and **Redraft** do what they say.
+- If someone changed the section while you were reviewing, Accept is refused and you're asked to look again.
+- Claude is told to work only from the attached documents and to say when they don't cover something.
+  The template section's guidance is its instruction.
+
+**What Claude is given:** the chip's documents, datasheets first. Each document goes in as the whole PDF,
+so tables and figures are visible, until `Ai:MaxPdfPages` / `Ai:MaxPdfBytes` per request are used up.
+Larger documents, such as reference manuals, contribute their `Ai:MaxTextPagesPerDocument` pages that
+best match the section, as extracted text.
+
+**Turning it on:** the API needs an Anthropic API key. Without one, drafting shows as unavailable.
+
+```powershell
+dotnet user-secrets set Ai:ApiKey <your-key> --project src/ChipDocs.Api   # development
+```
+
+On a server, set `ANTHROPIC_API_KEY` (docker-compose passes it through from `.env`).
+
+**Model and cost:** `Ai:Model` defaults to `claude-opus-5-5` at `Ai:Effort` high. Opus 5.5 costs $4 per
+million input tokens and $20 per million output tokens. The documents are sent first and cached, so the
+other sections of the same chip drafted within a few minutes read them at the cache price ($0.20 per
+million). Each draft's token counts are logged by the API and stored with the draft. Refusal fallbacks
+are on: if a safety check declines a request, the server re-serves it on a fallback model.
+
 ## Adding chips
 
 - **Drop a datasheet PDF** anywhere on the window, or use **Add chip → Import datasheet PDF…**.
@@ -121,8 +156,9 @@ dotnet ef migrations add <Name> --project src/ChipDocs.Data --startup-project sr
 dotnet test
 ```
 
-`LocalFileStoreTests`, `DatasheetMetadataDetectorTests` and `NoteFormatTests` run without Docker.
-Everything else starts a `postgres:18` container.
+`LocalFileStoreTests`, `DatasheetMetadataDetectorTests`, `NoteFormatTests` and `ClaudeGeneratorTests` run
+without Docker. Everything else starts a `postgres:18` container. Tests never call Claude: a stand-in
+generator (`FakeNoteSectionGenerator`) replaces it.
 
 ## Built into the schema
 
@@ -137,7 +173,7 @@ Everything else starts a `postgres:18` container.
 ## Decisions so far
 
 - Used by a team → the API sits between the app and the database.
-- AI summaries later → `ISummaryGenerator` exists but has no implementation yet. It will run on the server.
+- AI drafts run on the server with Claude (`INoteSectionGenerator`), cite their sources, and never enter a note unreviewed.
 - PDFs on the API server's local disk for now → `LocalFileStore`, which can be swapped for blob storage.
 - No linking of chips to boards/products for now.
 
@@ -145,7 +181,8 @@ Everything else starts a `postgres:18` container.
 
 - Sign-in and roles. Still to decide: Microsoft Entra ID, or ASP.NET Core Identity accounts.
 - HTTPS on the API (terminate TLS at a reverse proxy or configure Kestrel).
-- AI-written note sections (step 2): per section, with page citations, marked unreviewed until approved.
+- Drafting several chips overnight through the Batch API, which costs half as much. Drafts are queued
+  in memory on one API server, so a second server would run its own queue.
 - Opening a PDF at a specific page. Page links show the page's extracted text; Open PDF opens the whole file.
 - An insert-link helper in the editor, and a nicer editor (line numbers, Markdown highlighting).
 - History of past versions of note sections.

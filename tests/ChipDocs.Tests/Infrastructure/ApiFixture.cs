@@ -1,6 +1,10 @@
+using ChipDocs.Core;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Testcontainers.PostgreSql;
 
 namespace ChipDocs.Tests.Infrastructure;
@@ -18,6 +22,9 @@ public sealed class ApiFixture : IAsyncLifetime
 
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
 
+    /// <summary>Replaces Claude in every test, so nothing calls the real API.</summary>
+    public FakeNoteSectionGenerator Generator { get; } = new();
+
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync();
@@ -32,6 +39,11 @@ public sealed class ApiFixture : IAsyncLifetime
                     ["Database:ApplyMigrationsOnStartup"] = "true",
                     ["Storage:RootPath"] = _storageRoot,
                 }));
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<INoteSectionGenerator>();
+                services.AddSingleton<INoteSectionGenerator>(Generator);
+            });
         });
 
         // Starting the server runs the migrations.

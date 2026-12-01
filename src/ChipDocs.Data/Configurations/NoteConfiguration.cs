@@ -33,6 +33,20 @@ internal sealed class NoteTemplateSectionConfiguration : IEntityTypeConfiguratio
     }
 }
 
+internal sealed class NoteSectionDraftConfiguration : IEntityTypeConfiguration<NoteSectionDraft>
+{
+    public void Configure(EntityTypeBuilder<NoteSectionDraft> b)
+    {
+        b.Property(d => d.SectionKey).HasMaxLength(50);
+        b.Property(d => d.Model).HasMaxLength(100);
+        b.Property(d => d.Error).HasMaxLength(2000);
+        b.Property(d => d.Sources).HasMaxLength(2000);
+        b.HasIndex(d => new { d.ChipId, d.SectionKey }).IsUnique();
+        b.HasIndex(d => d.Status);
+        b.HasOne(d => d.Chip).WithMany().OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class ChipNoteSectionConfiguration : IEntityTypeConfiguration<ChipNoteSection>
 {
     public void Configure(EntityTypeBuilder<ChipNoteSection> b)

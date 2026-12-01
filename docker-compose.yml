@@ -32,6 +32,8 @@ services:
       ConnectionStrings__ChipDocs: "Host=db;Database=chipdocs;Username=chipdocs;Password=${POSTGRES_PASSWORD:-chipdocs_dev}"
       Database__ApplyMigrationsOnStartup: "true"
       Storage__RootPath: /data/files
+      # AI drafts of note sections; leave empty to turn drafting off.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
       - "8080:8080"
     volumes:

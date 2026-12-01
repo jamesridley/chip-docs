@@ -108,6 +108,47 @@ public sealed class ChipDocsApiClient(HttpClient http)
         GetAsync<LinkTarget>(
             $"api/links/resolve?target={Uri.EscapeDataString(target)}{(chipId is { } id ? $"&chipId={id}" : "")}", ct);
 
+    // ---- AI drafts ----
+
+    public Task<AiStatus> GetAiStatusAsync(CancellationToken ct = default) => GetAsync<AiStatus>("api/ai/status", ct);
+
+    /// <summary>Queues an AI draft of one section; it's written in the background.</summary>
+    public async Task<NoteDraftItem> DraftSectionAsync(Guid chipId, string key, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/chips/{chipId}/note/sections/{Uri.EscapeDataString(key)}/draft", null, ct);
+        return await ReadAsync<NoteDraftItem>(response, ct);
+    }
+
+    /// <summary>Queues AI drafts of every empty section.</summary>
+    public async Task<DraftNoteResult> DraftEmptySectionsAsync(Guid chipId, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/chips/{chipId}/note/draft", null, ct);
+        return await ReadAsync<DraftNoteResult>(response, ct);
+    }
+
+    /// <summary>Accepts a ready draft. On a conflict, returns the section as it is now instead of throwing.</summary>
+    public async Task<(bool Saved, ChipNoteSectionItem Section)> AcceptDraftAsync(
+        Guid chipId, string key, uint? version, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsJsonAsync(
+            $"api/chips/{chipId}/note/sections/{Uri.EscapeDataString(key)}/draft/accept", new AcceptDraftRequest(version), ct);
+        if (response.StatusCode == HttpStatusCode.Conflict)
+        {
+            return (false, (await response.Content.ReadFromJsonAsync<ChipNoteSectionItem>(ct))!);
+        }
+
+        return (true, await ReadAsync<ChipNoteSectionItem>(response, ct));
+    }
+
+    public async Task DiscardDraftAsync(Guid chipId, string key, CancellationToken ct = default)
+    {
+        using var response = await http.DeleteAsync($"api/chips/{chipId}/note/sections/{Uri.EscapeDataString(key)}/draft", ct);
+        if (response.StatusCode != HttpStatusCode.NotFound)
+        {
+            await EnsureSuccessAsync(response, ct);
+        }
+    }
+
     public Task<DocumentPageText> GetPageTextAsync(Guid revisionId, int page, CancellationToken ct = default) =>
         GetAsync<DocumentPageText>($"api/document-revisions/{revisionId}/pages/{page}", ct);
 

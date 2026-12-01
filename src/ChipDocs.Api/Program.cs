@@ -1,4 +1,5 @@
 using ChipDocs.Api;
+using ChipDocs.Api.Ai;
 using ChipDocs.Api.Documents;
 using ChipDocs.Api.Endpoints;
 using ChipDocs.Api.Notes;
@@ -37,6 +38,7 @@ builder.Services.AddSingleton<IFileStore>(sp =>
 builder.Services.AddSingleton<PdfTextExtractor>();
 builder.Services.AddScoped<DatasheetImporter>();
 builder.Services.AddScoped<LinkResolver>();
+builder.Services.AddNoteDrafting(builder.Configuration);
 
 var app = builder.Build();
 
@@ -64,5 +66,6 @@ app.MapChipEndpoints();
 app.MapImportEndpoints();
 app.MapLibraryEndpoints();
 app.MapNoteEndpoints();
+app.MapDraftEndpoints();
 
 await app.RunAsync();

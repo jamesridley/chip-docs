@@ -1,5 +1,6 @@
 using ChipDocs.Api.Notes;
 using ChipDocs.Contracts.Notes;
+using ChipDocs.Core;
 using ChipDocs.Core.Entities;
 using ChipDocs.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -199,14 +200,15 @@ public static class NoteEndpoints
     // ---- Chip notes ----
 
     private static async Task<Results<Ok<ChipNote>, NotFound>> GetNote(
-        Guid id, ChipDocsDbContext db, LinkResolver links, CancellationToken ct)
+        Guid id, ChipDocsDbContext db, LinkResolver links, IServiceProvider services, CancellationToken ct)
     {
-        var note = await BuildNoteAsync(id, db, links, ct);
+        var note = await BuildNoteAsync(id, db, links, AiEnabled(services), ct);
         return note is null ? TypedResults.NotFound() : TypedResults.Ok(note);
     }
 
     private static async Task<Results<Ok<ChipNoteSectionItem>, NotFound, ValidationProblem, Conflict<ChipNoteSectionItem>>> SaveSection(
-        Guid id, string key, SaveNoteSectionRequest request, ChipDocsDbContext db, CancellationToken ct)
+        Guid id, string key, SaveNoteSectionRequest request, ChipDocsDbContext db, ICurrentUser user, TimeProvider clock,
+        CancellationToken ct)
     {
         if (!NoteTemplateMarkdown.IsValidKey(key))
             return Problem(nameof(key), "That isn't a valid section key.");
@@ -242,6 +244,17 @@ public static class NoteEndpoints
                 section.Source = NoteSource.AiEdited;
         }
 
+        // Saving an edited AI draft reviews it: the text becomes the section's, and the draft is done.
+        if (request.FromDraft &&
+            await db.NoteSectionDrafts.SingleOrDefaultAsync(d => d.ChipId == id && d.SectionKey == key, ct) is { } draft)
+        {
+            section.Source = NoteSource.AiEdited;
+            section.Model = draft.Model;
+            section.ReviewedAt = clock.GetUtcNow();
+            section.ReviewedBy = user.UserId;
+            db.NoteSectionDrafts.Remove(draft);
+        }
+
         try
         {
             await db.SaveChangesAsync(ct);
@@ -260,7 +273,8 @@ public static class NoteEndpoints
     }
 
     private static async Task<Results<Ok<ChipNote>, NotFound, ValidationProblem>> SetTemplate(
-        Guid id, SetNoteTemplateRequest request, ChipDocsDbContext db, LinkResolver links, CancellationToken ct)
+        Guid id, SetNoteTemplateRequest request, ChipDocsDbContext db, LinkResolver links, IServiceProvider services,
+        CancellationToken ct)
     {
         var chip = await db.Chips.SingleOrDefaultAsync(c => c.Id == id, ct);
         if (chip is null)
@@ -271,7 +285,7 @@ public static class NoteEndpoints
 
         chip.NoteTemplateId = request.TemplateId;
         await db.SaveChangesAsync(ct);
-        return TypedResults.Ok((await BuildNoteAsync(id, db, links, ct))!);
+        return TypedResults.Ok((await BuildNoteAsync(id, db, links, AiEnabled(services), ct))!);
     }
 
     private static async Task<Results<Ok<List<Backlink>>, NotFound>> GetBacklinks(
@@ -302,7 +316,10 @@ public static class NoteEndpoints
             : TypedResults.Ok(await links.ResolveAsync(link, chipId, ct));
     }
 
-    private static async Task<ChipNote?> BuildNoteAsync(Guid id, ChipDocsDbContext db, LinkResolver links, CancellationToken ct)
+    internal static bool AiEnabled(IServiceProvider services) => services.GetService<INoteSectionGenerator>() is not null;
+
+    internal static async Task<ChipNote?> BuildNoteAsync(
+        Guid id, ChipDocsDbContext db, LinkResolver links, bool aiEnabled, CancellationToken ct)
     {
         var chip = await db.Chips.AsNoTracking().Where(c => c.Id == id)
             .Select(c => new { c.Id, c.PartNumber, c.NoteTemplateId }).SingleOrDefaultAsync(ct);
@@ -319,35 +336,49 @@ public static class NoteEndpoints
 
         var saved = await db.ChipNoteSections.AsNoTracking().Where(s => s.ChipId == id).ToListAsync(ct);
         var savedByKey = saved.ToDictionary(s => s.SectionKey, StringComparer.Ordinal);
+        var drafts = (await db.NoteSectionDrafts.AsNoTracking().Where(d => d.ChipId == id).ToListAsync(ct))
+            .ToDictionary(d => d.SectionKey, StringComparer.Ordinal);
         var templateKeys = template.Sections.Select(s => s.Key).ToHashSet(StringComparer.Ordinal);
 
         var sections = template.Sections
             .OrderBy(s => s.SortOrder)
-            .Select(s => ToItem(s.Key, s, savedByKey.GetValueOrDefault(s.Key)))
+            .Select(s => ToItem(s.Key, s, savedByKey.GetValueOrDefault(s.Key), drafts.GetValueOrDefault(s.Key)))
             .ToList();
 
         // Sections the template no longer has are still shown, after the rest, if they have content.
         sections.AddRange(saved
-            .Where(s => !templateKeys.Contains(s.SectionKey) && s.BodyMarkdown.Length > 0)
+            .Where(s => !templateKeys.Contains(s.SectionKey) && (s.BodyMarkdown.Length > 0 || drafts.ContainsKey(s.SectionKey)))
             .OrderBy(s => s.Heading)
-            .Select(s => ToItem(s.SectionKey, null, s)));
+            .Select(s => ToItem(s.SectionKey, null, s, drafts.GetValueOrDefault(s.SectionKey))));
 
-        var linkTargets = await links.ResolveAllAsync(saved.Select(s => s.BodyMarkdown), id, ct);
-        return new ChipNote(chip.Id, chip.PartNumber, template.Id, template.Name, sections, linkTargets);
+        var linkTargets = await links.ResolveAllAsync(
+            saved.Select(s => s.BodyMarkdown).Concat(drafts.Values.Select(d => d.Markdown ?? "")), id, ct);
+
+        var hasDocuments = await HasDocumentTextAsync(db, id, ct);
+        var reason = !aiEnabled
+            ? "AI drafting isn't set up on the server."
+            : !hasDocuments ? "Attach a datasheet to this chip first. Drafts are written only from its documents." : null;
+
+        return new ChipNote(chip.Id, chip.PartNumber, template.Id, template.Name, sections, linkTargets,
+            CanDraft: reason is null, DraftUnavailableReason: reason);
     }
+
+    internal static Task<bool> HasDocumentTextAsync(ChipDocsDbContext db, Guid chipId, CancellationToken ct) =>
+        db.Chips.Where(c => c.Id == chipId).SelectMany(c => c.Documents).SelectMany(d => d.Revisions).AnyAsync(r => r.Pages.Any(), ct);
 
     private static Task<NoteTemplate?> LoadTemplateAsync(ChipDocsDbContext db, Guid? templateId, CancellationToken ct) =>
         db.NoteTemplates.AsNoTracking().Include(t => t.Sections)
             .Where(t => templateId != null ? t.Id == templateId : t.IsDefault)
             .SingleOrDefaultAsync(ct);
 
-    private static Task<NoteTemplateSection?> TemplateSectionAsync(
+    internal static Task<NoteTemplateSection?> TemplateSectionAsync(
         ChipDocsDbContext db, Guid? templateId, string key, CancellationToken ct) =>
         db.NoteTemplateSections.AsNoTracking()
             .Where(s => s.Key == key && (templateId != null ? s.TemplateId == templateId : s.Template.IsDefault))
             .SingleOrDefaultAsync(ct);
 
-    private static ChipNoteSectionItem ToItem(string key, NoteTemplateSection? templateSection, ChipNoteSection? saved) => new(
+    internal static ChipNoteSectionItem ToItem(
+        string key, NoteTemplateSection? templateSection, ChipNoteSection? saved, NoteSectionDraft? draft = null) => new(
         key,
         templateSection?.Heading ?? saved?.Heading ?? key,
         templateSection?.Guidance,
@@ -356,7 +387,14 @@ public static class NoteEndpoints
         (saved?.Source ?? NoteSource.Manual).ToString(),
         saved?.UpdatedAt,
         saved?.UpdatedBy,
-        saved?.Version);
+        saved?.Version,
+        saved?.Model,
+        saved?.ReviewedAt,
+        saved?.ReviewedBy,
+        draft is null ? null : ToDraftItem(draft));
+
+    internal static NoteDraftItem ToDraftItem(NoteSectionDraft d) =>
+        new(d.Status.ToString(), d.Markdown, d.Model, d.Error, d.Sources, d.CreatedAt, d.CompletedAt);
 
     private static ValidationProblem MarkdownErrors(IReadOnlyList<string> errors) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["Markdown"] = errors.ToArray() });

@@ -19,7 +19,7 @@ partial class ChipDocsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201091338_NoteTemplates";
+    public override string LastMigrationId => "20261201094629_NoteDrafts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -623,6 +623,103 @@ partial class ChipDocsDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("ChipDocs.Core.Entities.NoteSectionDraft", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<long>("CacheReadTokens")
+                    .HasColumnType("bigint")
+                    .HasColumnName("cache_read_tokens");
+
+                b.Property<long>("CacheWriteTokens")
+                    .HasColumnType("bigint")
+                    .HasColumnName("cache_write_tokens");
+
+                b.Property<Guid>("ChipId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("chip_id");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .HasColumnType("text")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("Error")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("error");
+
+                b.Property<long>("InputTokens")
+                    .HasColumnType("bigint")
+                    .HasColumnName("input_tokens");
+
+                b.Property<string>("Markdown")
+                    .HasColumnType("text")
+                    .HasColumnName("markdown");
+
+                b.Property<string>("Model")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("model");
+
+                b.Property<long>("OutputTokens")
+                    .HasColumnType("bigint")
+                    .HasColumnName("output_tokens");
+
+                b.Property<string>("SectionKey")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("section_key");
+
+                b.Property<string>("Sources")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("sources");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("UpdatedBy")
+                    .HasColumnType("text")
+                    .HasColumnName("updated_by");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_note_section_drafts");
+
+                b.HasIndex("Status")
+                    .HasDatabaseName("ix_note_section_drafts_status");
+
+                b.HasIndex("ChipId", "SectionKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_note_section_drafts_chip_id_section_key");
+
+                b.ToTable("note_section_drafts");
+            });
+
         modelBuilder.Entity("ChipDocs.Core.Entities.NoteTemplate", b =>
             {
                 b.Property<Guid>("Id")
@@ -1022,6 +1119,18 @@ partial class ChipDocsDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Chip");
 
                 b.Navigation("DocumentRevision");
+            });
+
+        modelBuilder.Entity("ChipDocs.Core.Entities.NoteSectionDraft", b =>
+            {
+                b.HasOne("ChipDocs.Core.Entities.Chip", "Chip")
+                    .WithMany()
+                    .HasForeignKey("ChipId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_note_section_drafts_chips_chip_id");
+
+                b.Navigation("Chip");
             });
 
         modelBuilder.Entity("ChipDocs.Core.Entities.NoteTemplateSection", b =>

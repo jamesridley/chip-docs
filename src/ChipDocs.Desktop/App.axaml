@@ -21,6 +21,7 @@
                     <SolidColorBrush x:Key="CodeBackground" Color="#EEF0F3" />
                     <SolidColorBrush x:Key="LinkBrush" Color="#2F5FD0" />
                     <SolidColorBrush x:Key="ActiveTabText" Color="#1F2328" />
+                    <SolidColorBrush x:Key="DraftBackground" Color="#F1F5FE" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="SidebarBackground" Color="#1F2125" />
@@ -36,6 +37,7 @@
                     <SolidColorBrush x:Key="CodeBackground" Color="#33363C" />
                     <SolidColorBrush x:Key="LinkBrush" Color="#7AA2F7" />
                     <SolidColorBrush x:Key="ActiveTabText" Color="#F2F3F5" />
+                    <SolidColorBrush x:Key="DraftBackground" Color="#262D3B" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -226,6 +228,18 @@
         </Style>
         <Style Selector="Border.badge TextBlock">
             <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="Border.ai-draft">
+            <Setter Property="Background" Value="{DynamicResource DraftBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="3,0,0,0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="14,10" />
+        </Style>
+        <Style Selector="Button.ai">
+            <Setter Property="Background" Value="{DynamicResource DraftBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style Selector="Border.conflict">
             <Setter Property="Background" Value="{DynamicResource NoticeBackground}" />

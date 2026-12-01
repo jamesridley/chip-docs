@@ -37,6 +37,16 @@ public sealed partial class NoteTabViewModel : TabViewModel
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
+    /// <summary>Whether AI drafting is available for this chip (the server has a key and the chip has documents).</summary>
+    [ObservableProperty]
+    public partial bool CanDraft { get; set; }
+
+    [ObservableProperty]
+    public partial string? DraftUnavailableReason { get; set; }
+
+    public string DraftButtonToolTip => DraftUnavailableReason ??
+        "Claude drafts each empty section from this chip's documents, with page citations. Nothing goes into the note until you accept it.";
+
     [ObservableProperty]
     public partial string? Error { get; set; }
 
@@ -81,6 +91,78 @@ public sealed partial class NoteTabViewModel : TabViewModel
         string url => Workspace.OpenUrlAsync(url),
         _ => Task.CompletedTask,
     };
+
+    /// <summary>Queues AI drafts for every empty section.</summary>
+    [RelayCommand]
+    private async Task DraftEmptySectionsAsync()
+    {
+        try
+        {
+            var result = await Api.DraftEmptySectionsAsync(ChipId);
+            Report(result.Message);
+            await RefreshDraftsAsync();
+            WatchDrafts();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            Report($"Couldn't start drafting: {ex.Message}");
+        }
+    }
+
+    internal void Report(string message) => Workspace.SetStatus(message);
+
+    private CancellationTokenSource? _watchCts;
+
+    /// <summary>While any draft is being written, check every couple of seconds until all have finished.</summary>
+    internal void WatchDrafts()
+    {
+        if (_watchCts is not null || !Sections.Any(s => s.IsAiDraftPending))
+            return;
+
+        var cts = _watchCts = new CancellationTokenSource();
+        _ = WatchAsync(cts);
+    }
+
+    private async Task WatchAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            while (!cts.IsCancellationRequested && Sections.Any(s => s.IsAiDraftPending))
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), cts.Token);
+                await RefreshDraftsAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Tab closed.
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            Report($"Stopped checking on drafts: {ex.Message}");
+        }
+        finally
+        {
+            if (ReferenceEquals(_watchCts, cts))
+                _watchCts = null;
+        }
+    }
+
+    /// <summary>Picks up draft progress without disturbing sections being edited.</summary>
+    private async Task RefreshDraftsAsync()
+    {
+        var note = await Api.GetChipNoteAsync(ChipId);
+        Links = note.Links;
+        CanDraft = note.CanDraft;
+        DraftUnavailableReason = note.DraftUnavailableReason;
+        OnPropertyChanged(nameof(DraftButtonToolTip));
+        foreach (var item in note.Sections)
+        {
+            Sections.FirstOrDefault(s => s.Key == item.Key)?.UpdateDraft(item.Draft);
+        }
+    }
+
+    public override void OnClosed() => _watchCts?.Cancel();
 
     internal async Task OnSectionSavedAsync()
     {
@@ -141,9 +223,13 @@ public sealed partial class NoteTabViewModel : TabViewModel
         }
 
         Links = note.Links;
+        CanDraft = note.CanDraft;
+        DraftUnavailableReason = note.DraftUnavailableReason;
+        OnPropertyChanged(nameof(DraftButtonToolTip));
         _currentTemplateId = note.TemplateId;
         SelectTemplate(note.TemplateId);
         RaiseDirtyChanged();
+        WatchDrafts();
     }
 
     private void SelectTemplate(Guid? templateId)

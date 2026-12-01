@@ -9,6 +9,9 @@
             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,18">
                 <SelectableTextBlock Classes="h1" FontSize="26" VerticalAlignment="Center" Text="{Binding PartNumber}" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Classes="ai" Content="✨ Draft empty sections" Margin="0,0,10,0"
+                            Command="{Binding DraftEmptySectionsCommand}" IsEnabled="{Binding CanDraft}"
+                            ToolTip.Tip="{Binding DraftButtonToolTip}" ToolTip.ShowOnDisabled="True" />
                     <TextBlock Classes="field" Text="Template" />
                     <ComboBox MinWidth="180" ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}">
                         <ComboBox.ItemTemplate>
@@ -36,8 +39,19 @@
                                         <TextBlock Text="not in template" />
                                     </Border>
                                 </StackPanel>
-                                <Button Grid.Column="1" Classes="subtle" Content="Edit"
-                                        Command="{Binding EditCommand}" IsVisible="{Binding IsViewing}" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+                                    <Button Classes="subtle" Content="✨ Draft" Command="{Binding RequestDraftCommand}"
+                                            ToolTip.Tip="Ask Claude to draft this section from the chip's documents. You review it before it goes in.">
+                                        <Button.IsVisible>
+                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                <Binding Path="Owner.CanDraft" />
+                                                <Binding Path="CanRequestDraft" />
+                                            </MultiBinding>
+                                        </Button.IsVisible>
+                                    </Button>
+                                    <Button Classes="subtle" Content="Edit"
+                                            Command="{Binding EditCommand}" IsVisible="{Binding IsViewing}" />
+                                </StackPanel>
                             </Grid>
 
                             <!-- Reading -->
@@ -46,12 +60,38 @@
                                                  ResolvedLinks="{Binding Owner.Links}"
                                                  LinkCommand="{Binding Owner.OpenLinkCommand}"
                                                  IsVisible="{Binding !IsEmpty}" />
-                                <Button Classes="placeholder" Command="{Binding EditCommand}" IsVisible="{Binding IsEmpty}">
+                                <Button Classes="placeholder" Command="{Binding EditCommand}" IsVisible="{Binding ShowPlaceholder}">
                                     <TextBlock TextWrapping="Wrap" Text="{Binding Placeholder}" />
                                 </Button>
                                 <TextBlock Classes="meta" Text="{Binding MetaText}"
                                            IsVisible="{Binding MetaText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             </StackPanel>
+
+                            <!-- AI draft waiting for review -->
+                            <Border Classes="ai-draft" IsVisible="{Binding ShowAiDraft}">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Classes="section" Text="{Binding AiDraftLabel}" />
+                                    <ProgressBar IsIndeterminate="True" Height="3" MinHeight="3"
+                                                 IsVisible="{Binding IsAiDraftPending}" />
+                                    <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding AiDraftInfo}" />
+                                    <md:MarkdownView Markdown="{Binding AiDraftMarkdown}"
+                                                     ResolvedLinks="{Binding Owner.Links}"
+                                                     LinkCommand="{Binding Owner.OpenLinkCommand}"
+                                                     IsVisible="{Binding IsAiDraftReady}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsAiDraftReady}">
+                                        <Button Classes="primary" Content="Accept" Command="{Binding AcceptDraftCommand}"
+                                                ToolTip.Tip="Make this the section's text, marked as AI-written and reviewed by you." />
+                                        <Button Content="Edit" Command="{Binding EditDraftCommand}"
+                                                ToolTip.Tip="Open the draft in the editor. Saving it counts as your review." />
+                                        <Button Content="Discard" Command="{Binding DiscardDraftCommand}" />
+                                        <Button Classes="subtle" Content="Redraft" Command="{Binding RequestDraftCommand}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsAiDraftFailed}">
+                                        <Button Content="Try again" Command="{Binding RequestDraftCommand}" />
+                                        <Button Content="Dismiss" Command="{Binding DiscardDraftCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
 
                             <!-- Editing -->
                             <StackPanel Spacing="8" IsVisible="{Binding IsEditing}">

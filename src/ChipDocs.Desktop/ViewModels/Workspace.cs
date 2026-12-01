@@ -108,6 +108,11 @@ public abstract partial class TabViewModel : ObservableObject
     /// <summary>Saves pending edits (Ctrl+S).</summary>
     public virtual Task SaveAsync() => Task.CompletedTask;
 
+    /// <summary>The tab was closed; stop any background work.</summary>
+    public virtual void OnClosed()
+    {
+    }
+
     protected void RaiseDirtyChanged()
     {
         OnPropertyChanged(nameof(IsDirty));

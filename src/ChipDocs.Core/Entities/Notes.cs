@@ -30,6 +30,42 @@ public class NoteTemplateSection
     public int SortOrder { get; set; }
 }
 
+public enum DraftStatus
+{
+    Queued,
+    Running,
+    Ready,
+    Failed,
+}
+
+/// <summary>
+/// An AI-written draft of one note section, waiting for review. It never changes the note by itself:
+/// someone accepts it (or edits and saves it) to make it the section's text, or discards it.
+/// Kept in its own table so background updates don't touch the section's row version.
+/// </summary>
+public class NoteSectionDraft : AuditableEntity
+{
+    public Guid ChipId { get; set; }
+    public Chip Chip { get; set; } = null!;
+
+    public required string SectionKey { get; set; }
+    public DraftStatus Status { get; set; } = DraftStatus.Queued;
+
+    /// <summary>The draft, with citations written as [[DOC#p12|p.12]] links.</summary>
+    public string? Markdown { get; set; }
+    public string? Model { get; set; }
+    public string? Error { get; set; }
+
+    /// <summary>Which documents were given to the model, e.g. "DS8626 (PDF, 203 pages)".</summary>
+    public string? Sources { get; set; }
+
+    public DateTimeOffset? CompletedAt { get; set; }
+    public long InputTokens { get; set; }
+    public long OutputTokens { get; set; }
+    public long CacheReadTokens { get; set; }
+    public long CacheWriteTokens { get; set; }
+}
+
 /// <summary>One section of one chip's note, in Markdown.</summary>
 public class ChipNoteSection : AuditableEntity
 {
