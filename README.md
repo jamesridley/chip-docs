@@ -5,6 +5,9 @@ ChipDocs reads it, files it under the right manufacturer, and gives the chip a n
 every other chip's note. Claude can draft those notes from the datasheet, citing the page for every
 fact, and nothing it writes goes into a note until someone on the team has checked it.
 
+I built ChipDocs to see how far I could take a real system by directing Claude Code rather than writing the code myself. I set the requirements, made the design decisions and reviewed every change. Claude wrote the code.
+The test suite runs against a real PostgreSQL database, so the generated code's behaviour can be proven rather than trusted. 
+
 ![A chip note in ChipDocs: an AI-written section that has been reviewed, an AI draft of the key specs waiting for review with a page link after every value, and a section still being drafted](docs/images/ai-drafts.png)
 
 ## What you can do
